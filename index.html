@@ -1,0 +1,1576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FVG Trading Room</title>
+<meta name="claude:search" content="A dark grey 3D trading room with neon purple lighting with four cute robot traders (two scalpers and two day traders). They trade Nasdaq, gold and bitcoin on simulated prices or Deriv demo and live accounts, up to four trades at once, with animated wall lines and floor signs, foldable panels, voice questions and a trade report bot.">
+<style>
+/* Layout: full-screen 3D scene, slate glass HUD pinned to the bottom (foldable) and a setup sheet for Deriv and risk settings. */
+:root{--cyan:#22c1c3;--gold:#ffb02e;--mint:#2ecc9a;--red:#ef5b6b;--bg:#101117;--fg:#e8eef8;--muted:#9fb2cc;--panel:#101a2bee;--line:#34486b;--btn:#1b2a44;--btnline:#4a6590;--accent:#2b8cff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:Arial,sans-serif;-webkit-text-size-adjust:none;text-size-adjust:none}
+#scene{position:absolute;inset:0;touch-action:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;inset:0;pointer-events:none}
+header{position:absolute;top:7px;left:7px;right:7px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.brand,.mode,.panel,.sheet{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 14px #0000004d}
+.brand{padding:6px 8px;font-size:9px;letter-spacing:1px;color:#cfe0ff;max-width:56%}
+.brand small{display:block;font-size:8px;color:#8fa6c8;margin-top:3px;letter-spacing:.6px}
+.mode{padding:6px 8px;font-size:9px;color:var(--mint);font-weight:bold;text-align:right;pointer-events:auto;cursor:pointer;max-width:44%}
+.mode small{display:block;font-weight:normal;color:#8fa6c8;margin-top:2px}
+.mode.live{color:var(--red);border-color:var(--red)}
+.controls{position:absolute;right:7px;top:22%;display:grid;gap:5px;pointer-events:auto}
+button,input,select{font-family:inherit}
+button{background:var(--btn);border:1px solid var(--btnline);color:#dce8ff;border-radius:9px;padding:7px 9px;font-size:13px;min-width:36px;min-height:36px;box-shadow:0 2px 8px #0006}
+button:active{background:#2c4673}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.bottom{position:absolute;bottom:7px;left:7px;right:7px;display:grid;gap:4px;pointer-events:auto}
+.panel{padding:6px 7px;min-width:0}
+.panelHead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+.panelHead b{font-size:9px;letter-spacing:.6px;color:#eaf1ff}
+.fold{min-height:22px;min-width:0;padding:1px 8px;font-size:11px;box-shadow:none}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:5px}
+.tabs button{font-size:10px;min-height:26px;min-width:0;padding:3px 7px;box-shadow:none}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs .sp{flex:1}
+#chart{width:100%;height:150px;border-radius:7px;display:block;background:#0b1424}
+.legend{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:8px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:12px;height:0;border-top:2px dashed;vertical-align:middle;margin-right:3px}
+.folded .foldable{display:none}
+.stat{font-size:9px;color:var(--muted);margin-bottom:3px;line-height:1.35}
+.log{max-height:56px;overflow:auto;font-size:9px;line-height:1.35;color:var(--muted)}
+.log .win{color:var(--mint)}.log .loss{color:var(--red)}.log .skip{color:#8497b8}.log .open{color:#fff;font-weight:bold}
+.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.actions button{font-size:10px;min-height:30px;padding:4px 8px}
+.actions label{font-size:9px;color:var(--muted);display:flex;align-items:center;gap:4px}
+input,select{background:#14223a;color:var(--fg);border:1px solid var(--btnline);border-radius:8px;padding:2px 6px;font-size:12px;min-height:30px}
+.actions input{width:58px}
+.hint{text-align:center;color:#56637a;font-size:8px}
+.dock{display:flex;justify-content:center;gap:6px}
+.dock button{min-height:24px;font-size:10px;padding:2px 12px;box-shadow:0 2px 8px #0005}
+.sheet{position:absolute;top:50px;bottom:7px;left:7px;right:7px;overflow:auto;padding:10px;pointer-events:auto;max-width:680px;margin:0 auto}
+.sheet[hidden]{display:none}
+.sheetHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.grid label{display:grid;gap:3px;font-size:10px;color:var(--muted);min-width:0}
+.grid input,.grid select{width:100%}
+.grid .chk{display:flex;align-items:center;gap:6px;min-height:30px}
+.grid .chk input{width:auto;min-height:0}
+.sec{font-size:10px;letter-spacing:1px;color:#a9c4ee;margin:12px 0 6px;font-weight:bold}
+.liveBox{border:1px solid var(--red);border-radius:9px;padding:8px;margin-top:8px;display:none}
+.liveBox.on{display:block}
+.note{font-size:10px;line-height:1.45;color:var(--muted);margin:8px 0 0}
+#setStatus{min-height:14px;font-size:11px;margin:8px 0;color:#fff;white-space:pre-wrap}
+#setStatus.err{color:var(--red)}
+.sheet .actions{margin-top:8px}
+.log .chat{color:#c2b5ff}.log .you{color:#fff}.log .bot{color:#8fdcff}
+.micWrap{position:absolute;display:flex;gap:4px;transform:translate(-50%,-50%);pointer-events:auto;z-index:5}
+.micWrap button{min-width:0;min-height:0;width:32px;height:32px;padding:0;border-radius:50%;font-size:15px;line-height:1}
+.micWrap button.hot{background:#b3203a;border-color:#ff6b86;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px #ff6b8655}}
+.bubble{position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:min(250px,68vw);background:#fff;color:#14233f;border-radius:12px;padding:6px 9px;font-size:11px;line-height:1.35;pointer-events:none;opacity:0;transition:opacity .25s;z-index:6;box-shadow:0 2px 12px #0005;border-left:4px solid var(--accent)}
+.bubble.show{opacity:1}
+.bubble b{display:block;font-size:9px;letter-spacing:.5px;margin-bottom:1px;color:#3a5a8f}
+.log .report{color:#82f2b4}
+.askBox{position:absolute;top:50px;left:50%;transform:translateX(-50%);width:min(94%,440px);z-index:15;pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 2px 14px #000a}
+.askBox[hidden]{display:none}
+.askBox .row{display:flex;gap:6px;margin-top:5px}
+.askBox input{flex:1;min-width:0}
+.askBox button{min-height:30px;padding:3px 10px;font-size:12px}
+.clear .brand,.clear .bottom,.clear .hint{display:none}
+.clear .mode{opacity:.85}
+@media(prefers-reduced-motion:reduce){.micWrap button.hot{animation:none}}
+@media(min-width:700px){.bottom{max-width:780px;left:50%;right:auto;width:90%;transform:translateX(-50%)}#chart{height:190px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div class="hud" id="hud">
+<header>
+ <div class="brand">FVG TRADING ROOM<small>2 SCALPERS · 2 DAY TRADERS</small></div>
+ <div class="mode" id="modePill" role="button" tabindex="0" aria-label="Open setup"><span id="modeMain">● PAPER · SIMULATED</span><small id="modeSub">Tap to set up Deriv</small></div>
+</header>
+<div class="controls">
+ <button id="openSetup" aria-label="Setup" title="Setup">⚙</button>
+ <button id="zoomIn" aria-label="Zoom in">＋</button>
+ <button id="zoomOut" aria-label="Zoom out">－</button>
+ <button id="home" aria-label="Reset view" title="Reset view">⌂</button>
+ <button id="clearView" aria-label="Clear view" title="Hide or show panels">👁</button>
+ <button id="labelsBtn" aria-label="Bot labels" title="Show or hide the info cards above the desks">🏷</button>
+ <button id="autoRot" aria-label="Auto rotate view" title="Slowly sweep the camera around the room">🔄</button>
+ <button id="fsBtn" aria-label="Full screen" title="Full screen (and landscape on phones)">⛶</button>
+</div>
+<div id="overlays"></div>
+<div class="askBox" id="askBox" hidden><b id="askTitle" style="font-size:11px">Ask the bot</b>
+ <div class="row"><input id="askIn" placeholder="Bias? Levels? Why no trade? news: Fed cuts rates" autocomplete="off" enterkeyhint="send"><button id="askGo">Ask</button><button id="askX" aria-label="Close">✕</button></div>
+ <div class="stat" id="askNote" style="margin:5px 0 0"></div></div>
+<div class="bottom" id="bottom">
+ <div class="dock"><button id="dockBtn" aria-label="Fold all panels">▾ Fold panels</button></div>
+ <div id="bottomBody" style="display:grid;gap:4px">
+ <div class="panel" id="chartPanel">
+  <div class="panelHead"><b>CHARTS</b><button class="fold" id="foldChart" aria-label="Fold chart">▾</button></div>
+  <div class="foldable">
+  <div class="tabs" id="botTabs"></div>
+  <div class="tabs">
+   <button data-tf="240">4H</button><button data-tf="60">1H</button><button data-tf="15">15M</button><button data-tf="5" class="on">5M</button><button data-tf="1">1M</button>
+  </div>
+  <canvas id="chart"></canvas>
+  <div class="legend">
+   <span><i style="color:#ffb02e"></i>4H high/low</span><span><i style="color:#4cc9f0"></i>1H high/low</span><span><i style="color:#c084fc"></i>Prev day H/L</span><span><i style="color:#e6f1f7;border-top-style:solid"></i>Support / resistance</span><span><i style="color:#2ecc9a;border-top-style:solid"></i>Entry · SL · TP</span>
+  </div></div>
+ </div>
+ <div class="panel" id="actPanel"><div class="panelHead"><b>TRADE ACTIVITY</b><button class="fold" id="foldAct" aria-label="Fold activity">▾</button></div><div class="stat" id="stats"></div><div class="log foldable" id="log">Room online. Bots are reading 4H and 1H structure.</div></div>
+ <div class="panel" id="ctlPanel"><div class="panelHead"><b>CONTROLS</b><button class="fold" id="foldCtl" aria-label="Fold controls">▾</button></div>
+ <div class="foldable">
+ <div class="actions">
+  <button id="pause">Pause</button><button id="speed">Speed 1×</button><button id="resetLog">Clear log</button><button id="reportBtn">📋 Report</button><button id="voice">🔊 Voice on</button><button id="music">🎵 Music on</button><button id="closeAll" hidden>Close all trades</button>
+ </div>
+ <div class="stat" id="capInfo" style="margin:5px 0 0"></div>
+ </div></div>
+ <div class="hint">TAP 🎤 ON A DESK TO ASK · 👁 CLEAR VIEW · DRAG TO ROTATE</div>
+ </div>
+</div>
+
+<div class="sheet" id="setup" hidden>
+ <div class="sheetHead"><span>Setup · Deriv, bots, capital and window</span><button id="setupClose">Close</button></div>
+ <div class="sec">CONNECTION</div>
+ <div class="grid">
+  <label>Price feed<select id="fFeed"><option value="sim">Simulated (offline)</option><option value="deriv">Deriv live prices</option></select></label>
+  <label>Account<select id="fAcct"><option value="paper">Paper (no orders sent)</option><option value="demo">Deriv demo account</option><option value="live">Deriv LIVE (real money)</option></select></label>
+  <label>Deriv API<select id="fApi"><option value="new">New API (developers.deriv.com)</option><option value="legacy">Legacy API (app id 1089)</option></select></label>
+  <label>App ID<input id="fApp" inputmode="numeric" placeholder="from your Deriv developer app"></label>
+  <label>Account ID (optional)<input id="fAid" autocomplete="off" placeholder="Leave empty: found automatically"></label>
+  <label>API token<input id="fTok" type="password" autocomplete="off" placeholder="Kept in memory only"></label>
+  <label>Gold symbol<input id="fSymG"></label>
+  <label>Nasdaq symbol<input id="fSymN"></label>
+  <label>BTC symbol<input id="fSymB"></label>
+ </div>
+ <div class="liveBox" id="liveBox">
+  <div class="grid">
+   <label class="chk"><input id="fAck" type="checkbox"> I understand live mode places real trades with real money and I can lose it.</label>
+   <label>Type LIVE to confirm<input id="fLive" autocomplete="off"></label>
+  </div>
+ </div>
+ <div class="sec">BOT DESKS (market for each trader)</div>
+ <div class="grid">
+  <label>Scalper 1<select id="fBm0"></select></label>
+  <label>Scalper 2<select id="fBm1"></select></label>
+  <label>Day trader 1<select id="fBm2"></select></label>
+  <label>Day trader 2<select id="fBm3"></select></label>
+ </div>
+ <div class="sec">CAPITAL AND RISK</div>
+ <div class="grid">
+  <label>Main capital $<input id="fCap" type="number" value="100" min="1" step="1"></label>
+  <label>Risk per trade %<input id="fRisk" type="number" value="2" min="0.1" step="0.1"></label>
+  <label>Gold multiplier<input id="fMulG" type="number" min="1"></label>
+  <label>Nasdaq multiplier<input id="fMulN" type="number" min="1"></label>
+  <label>BTC multiplier<input id="fMulB" type="number" min="1"></label>
+  <label>Min stake $<input id="fMin" type="number" min="0.35" step="0.05"></label>
+  <label>Max stake $<input id="fMax" type="number" min="1"></label>
+  <label>Daily loss limit $<input id="fDay" type="number" min="1"></label>
+ </div>
+ <div class="sec">TRADING WINDOW (YOUR DEVICE TIME)</div>
+ <div class="grid">
+  <label class="chk"><input id="fWin" type="checkbox" checked> Only open new trades inside the window</label>
+  <label>From<input id="fWs" type="time" value="23:30"></label>
+  <label>To<input id="fWe" type="time" value="15:30"></label>
+ </div>
+ <div id="setStatus"></div>
+ <div class="actions"><button id="startBtn">Connect and start</button><button id="stopBtn">Stop and go back to simulation</button><button id="resetBtn">Reset capital and history</button></div>
+ <p class="note">Four bots can each hold one trade, so up to 4 trades run at once. Scalpers use 5M gaps with 1M entries and stop caps of $6 on gold (rising to $9 after $100 profit), 25 points on Nasdaq and 60 on BTC. Day traders use 15M gaps with 5M entries and wider stops. Orders use Deriv multiplier contracts with a stop loss and take profit on the contract. After 4 winning trades the profit pool becomes the trading capital. Window default 23:30 to 15:30 as you wrote it. Deriv rejects multipliers or symbols it does not offer and the exact error shows in the status line and the log.</p>
+ <p class="note">Live prices and orders need a normal web page. They will not connect from inside a preview frame; host this on GitHub Pages as described in the README.</p>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script id="engine">
+// Strategy engine: price feed (simulated or live), multi-timeframe candles, levels, bias, entries, positions.
+const Engine=(()=>{
+const TFS=[1,5,15,60,240];
+const KEEP={1:420,5:520,15:520,60:400,240:200};
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+const avg=(a,f)=>a.length?a.reduce((s,x)=>s+f(x),0)/a.length:0;
+const atr=(arr,n=14)=>avg(arr.slice(-n),c=>c.h-c.l);
+function swings(arr,n){const out=[];for(let i=n;i<arr.length-n;i++){let hi=true,lo=true;for(let k=1;k<=n;k++){if(arr[i].h<=arr[i-k].h||arr[i].h<=arr[i+k].h)hi=false;if(arr[i].l>=arr[i-k].l||arr[i].l>=arr[i+k].l)lo=false}if(hi)out.push({t:arr[i].t,p:arr[i].h,k:'high'});if(lo)out.push({t:arr[i].t,p:arr[i].l,k:'low'})}return out}
+function emaOf(arr,n){let e=arr[0].c;const a=2/(n+1);for(const c of arr)e=c.c*a+e*(1-a);return e}
+function structure(arr,n){const sw=swings(arr,n);const H=sw.filter(s=>s.k==='high').slice(-2),L=sw.filter(s=>s.k==='low').slice(-2);if(H.length<2||L.length<2)return 0;if(H[1].p>H[0].p&&L[1].p>L[0].p)return 1;if(H[1].p<H[0].p&&L[1].p<L[0].p)return -1;return 0}
+function trendOf(arr,n){if(arr.length<25)return 0;const s=structure(arr,n);const e1=emaOf(arr,20),e0=emaOf(arr.slice(0,-4),20),c=arr[arr.length-1].c;const e=c>e1&&e1>e0?1:(c<e1&&e1<e0?-1:0);return Math.sign(s*2+e)}
+const done=(m,tf)=>{const a=m.tf[tf];return((m.t+1)%tf===0)?a:a.slice(0,-1)};
+
+function pushCandle(m,c){
+ for(const tf of TFS){const arr=m.tf[tf],b=Math.floor(c.t/tf)*tf,last=arr[arr.length-1];
+  if(last&&last.t===b){if(c.h>last.h)last.h=c.h;if(c.l<last.l)last.l=c.l;last.c=c.c}
+  else{arr.push({t:b,o:c.o,h:c.h,l:c.l,c:c.c});if(arr.length>KEEP[tf]+50)arr.splice(0,arr.length-KEEP[tf])}}
+}
+function genCandle(m){
+ const r=m.r,s=m.cfg.sigma;
+ if(m.driftLeft<=0){m.driftLeft=120+Math.floor(r()*360);const u=r();m.drift=(u<.2?0:(u<.6?1:-1))*(.08+r()*.1)*s}
+ m.driftLeft--;m.vol=m.vol*.92+.08*(.6+.9*r());
+ const o=m.price,ret=m.drift+gauss(r)*s*m.vol,c=o+ret;
+ const h=Math.max(o,c)+Math.abs(gauss(r))*s*.45*m.vol,l=Math.min(o,c)-Math.abs(gauss(r))*s*.45*m.vol;
+ m.price=c;return{t:m.t,o,h,l,c};
+}
+function computeCtx(m){
+ const h4=done(m,240),h1=done(m,60);
+ const b4=trendOf(h4,2),b1=trendOf(h1,3),dir=(b4!==0&&b4===b1)?b4:0;
+ const tol=m.price*.0012,raw=[];
+ swings(h4.slice(-40),2).slice(-8).forEach(s=>raw.push({p:s.p,kind:'4H '+s.k}));
+ swings(h1.slice(-96),3).slice(-10).forEach(s=>raw.push({p:s.p,kind:'1H '+s.k}));
+ raw.sort((a,b)=>a.p-b.p);
+ const levels=[],pd=[];
+ const dayNow=Math.floor(m.t/1440),prev=h1.filter(c=>Math.floor(c.t/1440)===dayNow-1);
+ if(prev.length>=12){pd.push({p:Math.max(...prev.map(c=>c.h)),kind:'PDH'});pd.push({p:Math.min(...prev.map(c=>c.l)),kind:'PDL'})}
+ let i=0;
+ while(i<raw.length){let j=i;while(j+1<raw.length&&raw[j+1].p-raw[i].p<=tol)j++;
+  const grp=raw.slice(i,j+1);
+  if(grp.length>=2)levels.push({p:avg(grp,x=>x.p),kind:'S/R',n:grp.length});
+  else if(!pd.some(d=>Math.abs(d.p-grp[0].p)<tol*.6))levels.push({p:grp[0].p,kind:grp[0].kind,n:1});
+  i=j+1}
+ pd.forEach(d=>levels.push({p:d.p,kind:d.kind,n:1}));
+ levels.sort((a,b)=>a.p-b.p);
+ m.ctx={b4,b1,dir,levels};
+}
+const fmtT=(t)=>{const d=Math.floor(t/1440)+1,mm=((t%1440)+1440)%1440;return'D'+d+' '+String(Math.floor(mm/60)).padStart(2,'0')+':'+String(mm%60).padStart(2,'0')};
+const stamp=m=>m.live?new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):fmtT(m.t-m.t0);
+const f=(m,p)=>p.toFixed(m.cfg.dec);
+function emit(m,kind,text){m.events.push({kind,text:stamp(m)+' · '+text})}
+function skipOnce(m,text){if(m.t-m.lastSkip>=(m.cfg.style==='day'?60:15)){m.lastSkip=m.t;m.lastSkipText=text.replace(/^.*? bot · /,'');emit(m,'skip',text)}}
+
+function makePlan(m,sig){
+ const dir=sig.dir,entry=sig.entry,risk=sig.risk,day=m.cfg.style==='day';
+ const base=day?3:2,minR=day?2:1.5,maxR=day?4.5:3;
+ let tp=entry+dir*base*risk;
+ const opp=m.ctx.levels.filter(l=>dir>0?l.p>entry+minR*risk:l.p<entry-minR*risk).sort((a,b)=>dir>0?a.p-b.p:b.p-a.p)[0];
+ if(opp)tp=dir>0?Math.min(opp.p,entry+maxR*risk):Math.max(opp.p,entry-maxR*risk);
+ return{dir,entry,sl:sig.sl,tp,risk,setup:sig.setup};
+}
+function openPos(m,plan,sz,extra){
+ m.pos=Object.assign({dir:plan.dir,entry:plan.entry,sl:plan.sl,tp:plan.tp,risk:plan.risk,setup:plan.setup,t:m.t,be:false,stake:sz?sz.stake:0,mult:sz?sz.mult:0,moneyPerPt:sz?sz.stake*sz.mult/plan.entry:0},extra||{});
+ emit(m,'open',m.cfg.name+' bot · '+(plan.dir>0?'BUY':'SELL')+' '+m.cfg.symbol+' @ '+f(m,plan.entry)+' · SL '+f(m,plan.sl)+' (risk $'+plan.risk.toFixed(2)+') · TP '+f(m,plan.tp)+' · '+plan.setup+(sz?' · stake $'+sz.stake.toFixed(2)+' ×'+sz.mult:'')+' · '+(m.orderLabel||'paper order'));
+}
+function finish(m,price,reason,moneyOverride){
+ const p=m.pos,pl=(price-p.entry)*p.dir,hasMoney=moneyOverride!=null||p.moneyPerPt>0;
+ const money=moneyOverride!=null?moneyOverride:pl*p.moneyPerPt;
+ const win=moneyOverride!=null?money>0:pl>0,be=!!p.be&&Math.abs(pl)<1e-9;
+ m.stats.n++;m.stats.pts+=pl;m.stats.money+=money;
+ let kind;if(be){m.stats.be++;kind='skip'}else if(win){m.stats.w++;kind='win'}else{m.stats.l++;kind='loss'}
+ const side=p.dir>0?'BUY':'SELL';
+ emit(m,kind,m.cfg.name+' bot · '+side+' closed @ '+f(m,price)+' · '+reason+' · '+(hasMoney?((money>=0?'+':'−')+'$'+Math.abs(money).toFixed(2)):((pl>=0?'+':'−')+'$'+Math.abs(pl).toFixed(2)+' per unit')));
+ const rec={sym:m.cfg.symbol,name:m.cfg.name,side,entry:p.entry,exit:price,pl,money:hasMoney?money:0,reason,win:win&&!be,be,ts:Date.now()};
+ m.pos=null;m.cool=m.cfg.style==='day'?20:3;
+ if(m.onClosed)m.onClosed(rec,m);
+}
+const maxHold=m=>m.cfg.style==='day'?720:120;
+function manage(m,c){
+ const p=m.pos;if(!p)return;
+ if(p.broker){ // broker enforces SL/TP on the contract; the bot only applies the time stop
+  if(m.t-p.t>=maxHold(m)&&!p.selling&&m.sellOpen){p.selling=true;m.sellOpen(m)}
+  return}
+ const slHit=p.dir>0?c.l<=p.sl:c.h>=p.sl,tpHit=p.dir>0?c.h>=p.tp:c.l<=p.tp;
+ if(slHit){finish(m,p.sl,p.be?'break-even stop':'SL');return}
+ if(tpHit){finish(m,p.tp,'TP');return}
+ if(!p.be&&(p.dir>0?c.h>=p.entry+p.risk:c.l<=p.entry-p.risk)){p.be=true;p.sl=p.entry;emit(m,'info',m.cfg.name+' bot · stop moved to break-even')}
+ if(m.t-p.t>=maxHold(m))finish(m,c.c,'time stop');
+}
+function findSignal(m){
+ const dir=m.ctx.dir;if(!dir)return null;
+ const c1=m.tf[1][m.tf[1].length-1],d5=done(m,5),atr1=atr(m.tf[1],14),atr5=atr(d5,14);
+ const buf=.15*atr1,lim=d5.slice(-14),sigs=[];
+ // Setup A: price returns into a fair value gap on the 5m chart, 1m closes back in the trend direction.
+ for(let k=lim.length-1;k>=2;k--){
+  const a=lim[k-2],b=lim[k];if(c1.t<b.t+5)continue;
+  if(dir>0&&a.h<b.l&&b.l-a.h>=.3*atr5){const top=b.l,bot=a.h;let ok=true;for(let j=k+1;j<lim.length;j++)if(lim[j].c<bot)ok=false;
+   if(ok&&c1.l<=top&&c1.c>=bot&&c1.c>c1.o){sigs.push({setup:'5m FVG retrace',dir:1,entry:c1.c,sl:Math.min(bot,c1.l)-buf});break}}
+  if(dir<0&&a.l>b.h&&a.l-b.h>=.3*atr5){const top=a.l,bot=b.h;let ok=true;for(let j=k+1;j<lim.length;j++)if(lim[j].c>top)ok=false;
+   if(ok&&c1.h>=bot&&c1.c<=top&&c1.c<c1.o){sigs.push({setup:'5m FVG retrace',dir:-1,entry:c1.c,sl:Math.max(top,c1.h)+buf});break}}
+ }
+ // Setup B: a wick sweeps a marked high/low and the candle closes back on the right side (1m, or 5m when it just closed).
+ const cands=[{c:c1,tf:'1m'}];if((m.t+1)%5===0&&d5.length)cands.push({c:d5[d5.length-1],tf:'5m'});
+ for(const {c:x,tf} of cands)for(const L of m.ctx.levels){
+  if(dir>0&&x.l<L.p&&x.o>L.p&&x.c>L.p&&L.p-x.l>=.1*atr1)sigs.push({setup:tf+' sweep of '+L.kind+' '+f(m,L.p),dir:1,entry:c1.c,sl:Math.min(x.l,c1.l)-buf});
+  if(dir<0&&x.h>L.p&&x.o<L.p&&x.c<L.p&&x.h-L.p>=.1*atr1)sigs.push({setup:tf+' sweep of '+L.kind+' '+f(m,L.p),dir:-1,entry:c1.c,sl:Math.max(x.h,c1.h)+buf});
+ }
+ if(!sigs.length)return null;
+ sigs.forEach(s=>{let risk=(s.entry-s.sl)*s.dir;const min=.8*atr1;if(risk<min){risk=min;s.sl=s.entry-s.dir*min}s.risk=risk});
+ sigs.sort((a,b)=>a.risk-b.risk);return sigs[0];
+}
+// Day-trade entries: same 4H + 1H bias, but the setup lives on the 15m chart and a closed 5m candle confirms it.
+function findSignalDay(m){
+ const dir=m.ctx.dir;if(!dir)return null;
+ if((m.t+1)%5!==0)return null;
+ const d5=done(m,5),d15=done(m,15);if(d5.length<20||d15.length<20)return null;
+ const c5=d5[d5.length-1],atr5=atr(d5,14),atr15=atr(d15,14),buf=.2*atr15,lim=d15.slice(-16),sigs=[];
+ for(let k=lim.length-1;k>=2;k--){
+  const a=lim[k-2],b=lim[k];if(c5.t<b.t+15)continue;
+  if(dir>0&&a.h<b.l&&b.l-a.h>=.3*atr15){const top=b.l,bot=a.h;let ok=true;for(let j=k+1;j<lim.length;j++)if(lim[j].c<bot)ok=false;
+   if(ok&&c5.l<=top&&c5.c>=bot&&c5.c>c5.o){sigs.push({setup:'15m FVG retrace',dir:1,entry:c5.c,sl:Math.min(bot,c5.l)-buf});break}}
+  if(dir<0&&a.l>b.h&&a.l-b.h>=.3*atr15){const top=a.l,bot=b.h;let ok=true;for(let j=k+1;j<lim.length;j++)if(lim[j].c>top)ok=false;
+   if(ok&&c5.h>=bot&&c5.c<=top&&c5.c<c5.o){sigs.push({setup:'15m FVG retrace',dir:-1,entry:c5.c,sl:Math.max(top,c5.h)+buf});break}}
+ }
+ const cands=[{c:c5,tf:'5m'}];if((m.t+1)%15===0&&d15.length)cands.push({c:d15[d15.length-1],tf:'15m'});
+ for(const {c:x,tf} of cands)for(const L of m.ctx.levels){
+  if(dir>0&&x.l<L.p&&x.o>L.p&&x.c>L.p&&L.p-x.l>=.1*atr15)sigs.push({setup:tf+' sweep of '+L.kind+' '+f(m,L.p),dir:1,entry:c5.c,sl:Math.min(x.l,c5.l)-buf});
+  if(dir<0&&x.h>L.p&&x.o<L.p&&x.c<L.p&&x.h-L.p>=.1*atr15)sigs.push({setup:tf+' sweep of '+L.kind+' '+f(m,L.p),dir:-1,entry:c5.c,sl:Math.max(x.h,c5.h)+buf});
+ }
+ if(!sigs.length)return null;
+ sigs.forEach(s=>{let risk=(s.entry-s.sl)*s.dir;const min=.7*atr15;if(risk<min){risk=min;s.sl=s.entry-s.dir*min}s.risk=risk});
+ sigs.sort((a,b)=>a.risk-b.risk);return sigs[0];
+}
+function strategy(m){
+ if(m.pos||m.pending||m.cool>0)return;
+ if(m.gate&&!m.gate(m))return;
+ const sig=m.cfg.style==='day'?findSignalDay(m):findSignal(m);if(!sig)return;
+ if(sig.risk>m.cap){skipOnce(m,m.cfg.name+' bot · skipped '+(sig.dir>0?'BUY':'SELL')+' ('+sig.setup+') · stop would be $'+sig.risk.toFixed(2)+', limit is $'+m.cap.toFixed(2));return}
+ const plan=makePlan(m,sig);
+ let sz=null;
+ if(m.sizer){sz=m.sizer(m,plan);if(!sz.ok){skipOnce(m,m.cfg.name+' bot · skipped '+(plan.dir>0?'BUY':'SELL')+' · '+sz.reason);return}}
+ if(m.broker){
+  m.pending=true;
+  m.broker(m,plan,sz).catch(e=>{emit(m,'loss',m.cfg.name+' bot · order rejected · '+((e&&e.message)||'unknown error'));m.cool=2}).finally(()=>{m.pending=false});
+ }else openPos(m,plan,sz);
+}
+function make(cfg,live){
+ const m={cfg,live,r:rng(cfg.seed||1),t:0,t0:0,price:cfg.start||0,drift:0,driftLeft:0,vol:1,tf:{1:[],5:[],15:[],60:[],240:[]},pos:null,cool:0,cap:cfg.cap,pending:false,
+  stats:{n:0,w:0,l:0,be:0,pts:0,money:0},events:[],lastSkip:-999,ctx:{b4:0,b1:0,dir:0,levels:[]},ctxReady:false};
+ m.adopt=(plan,sz,extra)=>openPos(m,plan,sz,Object.assign({broker:true},extra));
+ m.brokerClosed=(money,exit)=>{if(m.pos)finish(m,exit||m.price,money>0?'take profit':'stop loss',money)};
+ return m;
+}
+function create(cfg){
+ const m=make(cfg,false);
+ m.step=function(){
+  const c=genCandle(m);pushCandle(m,c);
+  manage(m,c);if(m.cool>0&&!m.pos)m.cool--;
+  if((m.t+1)%60===0)computeCtx(m);
+  strategy(m);
+  m.t++;
+ };
+ const warm=6*1440;for(let i=0;i<warm;i++){const c=genCandle(m);pushCandle(m,c);m.t++}
+ m.t--;computeCtx(m);m.t++;m.t0=m.t;
+ return m;
+}
+// Live feed: history per timeframe, then closed 1m candles drive the same strategy.
+function createLive(cfg){
+ const m=make(cfg,true);
+ m.loadHistory=function(h){
+  for(const tf of TFS)m.tf[tf]=(h[tf]||[]).slice(-KEEP[tf]);if(!(h[15]&&h[15].length)){const a=[];for(const c of m.tf[5]){const t=Math.floor(c.t/15)*15,l=a[a.length-1];if(l&&l.t===t){l.h=Math.max(l.h,c.h);l.l=Math.min(l.l,c.l);l.c=c.c}else a.push({t,o:c.o,h:c.h,l:c.l,c:c.c})}m.tf[15]=a.slice(-KEEP[15])}
+  const last=m.tf[1][m.tf[1].length-1];if(!last)return;
+  m.price=last.c;m.t=last.t-1;computeCtx(m);m.ctxReady=true;
+ };
+ m.feed=function(c,closed){
+  pushCandle(m,c);m.price=c.c;
+  if(!closed)return;
+  m.t=c.t;manage(m,c);if(m.cool>0&&!m.pos)m.cool--;
+  if((m.t+1)%60===0||!m.ctxReady){computeCtx(m);m.ctxReady=true}
+  strategy(m);
+ };
+ return m;
+}
+return{create,createLive,fmtT,atr:(arr,n)=>atr(arr,n||14),maxHold};
+})();
+if(typeof module!=='undefined')module.exports=Engine;
+
+</script>
+<script id="brain">
+// Trading-only brain: answers questions from live bot data, reads pasted headlines, and writes bot-to-bot strategy chat.
+const Brain=(()=>{
+const TRADE=/(trad|gold|xau|btc|bitcoin|crypto|nasdaq|nas100|ndx|tech|market|price|\bbuy|\bsell|\blong\b|\bshort\b|bias|trend|\bstop|\bsl\b|\btp\b|profit|entry|entries|risk|fvg|gap|sweep|support|resist|level|\bhigh|\blow|time.?frame|4h|1h|15m|5m|1m|\bhour|minute|news|headline|\bfed\b|fomc|cpi|nfp|payroll|inflation|\brates?\b|dollar|usd|yield|etf|position|\bloss|trading capital|main capital|our capital|your capital|capital status|window|session|strateg|setup|scalp|day trad|deriv|demo|\blive\b|p&l|pnl|drawdown|\bwin|balance|volatil|spread|liquidity|candle|chart|indicator|\bema\b|\brsi\b|macd|breakout|pullback|retest|stake|multiplier|sniper|margin|leverage|analy|scan|status|result|today|econom|\bjobs\b|central bank|opec|\boil\b|stock|safe.?haven|bull|bear|rally|dump|pump|crash|halving|whale|doing|earnings)/i;
+const OFF=/(capital of|capital city|president of|prime minister|recipe|pizza|weather|joke|movie|song|lyrics|football|soccer|girlfriend|boyfriend|homework|poem|story|celebrity|politic(s|ian)|religion)/i;
+const w=v=>v>0?'bullish':v<0?'bearish':'flat';
+const f=(me,p)=>p.toFixed(me.dec);
+const mon=v=>(v>=0?'+':'−')+'$'+Math.abs(v).toFixed(2);
+const lname=l=>l.kind==='S/R'?'support and resistance zone':l.kind==='PDH'?'previous day high':l.kind==='PDL'?'previous day low':l.kind;
+const near=me=>({up:me.levels.filter(l=>l.p>me.price).sort((a,b)=>a.p-b.p)[0],dn:me.levels.filter(l=>l.p<=me.price).sort((a,b)=>b.p-a.p)[0]});
+const biasLine=me=>me.dir?`Both agree, so I only look for ${me.dir>0?'longs':'shorts'}.`:'They do not agree, so I am staying out.';
+const MKT={gold:/\b(gold|xau)\b/,nasdaq:/\b(nasdaq|nas100|ndx|us tech)\b/,btc:/\b(btc|bitcoin|crypto)\b/};
+const MNAME={gold:'gold',nasdaq:'Nasdaq',btc:'bitcoin'};
+const NEWS=[
+ {re:/(rate hike|hike rates|hawkish|hot(ter)? (cpi|inflation)|inflation (rises|jumps|higher|above|accelerat)|strong (jobs|nfp|payroll)|jobs beat|payrolls? beat|yields? (rise|jump|surge)|dollar (rises|strengthens|surges|jumps)|stronger dollar)/i,gold:-1,nasdaq:-1,btc:-1,why:'a firmer dollar and tighter rates outlook'},
+ {re:/(rate cut|cuts? rates|dovish|soft(er)? (cpi|inflation)|inflation (cools|falls|eases|lower|slows)|weak (jobs|nfp|payroll)|jobs miss|payrolls? miss|yields? (fall|drop|slide)|dollar (falls|weakens|slides|drops)|weaker dollar)/i,gold:1,nasdaq:1,btc:1,why:'a softer dollar and easier rates'},
+ {re:/(\bwar\b|conflict|escalat|missile|invasion|geopolit|tension|sanction|crisis|bank (failure|run))/i,gold:1,nasdaq:-1,btc:-.5,why:'safe-haven demand and risk-off mood'},
+ {re:/(central banks? (buy|buying|bought)|gold reserves|gold demand)/i,gold:1,nasdaq:0,btc:0,why:'central bank gold demand'},
+ {re:/(etf (inflows?|approv|launch)|institutional (buy|adopt|inflow)|adoption|treasury (buys|adds)|halving)/i,gold:0,nasdaq:0,btc:1,why:'fresh crypto demand'},
+ {re:/(etf outflows?|\bban\b|hack|exploit|lawsuit|crackdown|sec (sues|charges)|exchange (collapse|halt|insolven)|mass liquidation)/i,gold:0,nasdaq:0,btc:-1,why:'crypto-specific risk'},
+ {re:/(earnings (beat|surge)|strong earnings|ai (boom|demand|rally)|chip (rally|demand)|tech rally|record (profit|revenue)|raises? guidance)/i,gold:0,nasdaq:1,btc:.3,why:'strong tech earnings and AI demand'},
+ {re:/(earnings (miss|warning)|guidance cut|tech (selloff|sell-off|rout)|ai bubble|layoffs|antitrust|chip ban)/i,gold:0,nasdaq:-1,btc:-.3,why:'tech weakness'}
+];
+function readNews(text){const r={gold:0,nasdaq:0,btc:0,why:[],hit:false};for(const n of NEWS)if(n.re.test(text)){r.gold+=n.gold;r.nasdaq+=n.nasdaq;r.btc+=n.btc;r.why.push(n.why)}r.hit=r.why.length>0;r.g=r.gold;r.b=r.btc;r.n=r.nasdaq;return r}
+const lean=v=>v>0?'bullish':v<0?'bearish':'neutral';
+const style=me=>me.style==='day'?'day trader':'scalper';
+const GLOSS=[
+ [/(fvg|fair value gap|imbalance|\bgap\b)/,'A fair value gap is a three-candle pattern where the first candle\'s high and the third candle\'s low leave a space the market skipped. Price often returns to fill part of it, and I look for entries when it does and then closes back in the trend direction.'],
+ [/(liquidity sweep|sweep|stop hunt|stop run)/,'A sweep is when price spikes past an obvious high or low, grabs the stops resting there, and closes back inside. It often marks a turn, so I trade the close back, not the spike itself.'],
+ [/(support|resistance|\bs\/r\b)/,'Support is a zone where buyers have stepped in before and resistance is where sellers did. I mark them from repeated swing highs and lows, plus the previous day\'s high and low.'],
+ [/(stop.?loss|\bsl\b)/,'A stop loss is the price where a trade is closed to limit the loss. Mine goes just past the gap or sweep wick, and it is set on the contract itself, so it works even if the page closes.'],
+ [/(take.?profit|\btp\b|target)/,'A take profit closes the trade at a planned price. I aim for the next marked level, scalpers at 1.5 to 3 times the risk, day traders at 2 to 4.5 times.'],
+ [/(risk.?reward|\br:?r\b|\b1r\b)/,'Risk to reward compares what you can lose with what you aim to win. 1R is the distance from entry to stop. A 2R target pays twice the risk, so you can be right less than half the time and still come out ahead.'],
+ [/(break.?even)/,'Break-even means moving the stop to the entry price once the trade has gained 1R, so a winner cannot turn into a loser.'],
+ [/(multiplier)/,'A Deriv multiplier contract multiplies your stake\'s exposure to price moves. Profit and loss are stake times multiplier times the percentage move, and you can attach a stop loss and take profit amount on the contract.'],
+ [/(leverage|margin)/,'Leverage lets a small stake control a larger position. It magnifies wins and losses equally, which is why each trade here risks only a small percentage of capital.'],
+ [/(scalp)/,'Scalping means very short trades, minutes at most, for small moves with tight stops. Entries come from 5M gaps and levels, timed on the 1M chart.'],
+ [/(day.?trad)/,'Day trading holds a position for hours but not overnight on purpose. Direction comes from 4H and 1H, the setup from the 15M chart, and the entry from a closed 5M candle.'],
+ [/(spread)/,'The spread is the gap between the buy and sell price. It is a cost on every trade, which is why tight stops need liquid markets.'],
+ [/(volatil|\batr\b)/,'Volatility is how much price moves. ATR, average true range, measures the typical candle size and I use it to judge whether a stop is realistic.'],
+ [/(trend)/,'A trend is a series of higher highs and higher lows, or lower highs and lower lows. I read it on the 4H and 1H charts and only trade when they agree.'],
+ [/(candle)/,'A candle shows the open, high, low and close for a period. The body is open to close and the wicks are the extremes. A wick that sticks out often shows rejection.'],
+ [/(pullback|retest|retrace)/,'A pullback is a short move against the trend. Entering as it ends, near a level or gap, usually gives a tighter stop than chasing a breakout.'],
+ [/(breakout)/,'A breakout is a move through a level. Many fail, so I prefer a sweep and reclaim, or a retest of the broken level, over chasing.'],
+ [/(demo)/,'A demo account trades with virtual money on real prices. It is the right place to test everything before any real money is involved.']
+];
+const PAIR_OF=i=>i<2?[0,1]:[2,3];
+function answer(q,me,all){
+ const t=String(q||'').toLowerCase().trim(),words=t.split(/\s+/).filter(Boolean).length;
+ if(!t)return{text:'I did not catch that. Ask me about my trades, bias, levels or the market.'};
+ const mates=PAIR_OF(me.i),mateI=mates.find(x=>x!==me.i),mate=all.find(s=>s.i===mateI);
+ const role=me.style==='day'?'day trader':'scalper';
+ // meet and greet
+ if(/^(hi|hello|hey|yo|hiya|howdy|sup|good (morning|afternoon|evening|day)|greetings)\b/.test(t)&&words<=5)return{text:`Hi, nice to see you. I am the ${me.name} bot, a ${role} on ${me.sym}. I am ${me.state.toLowerCase()} right now. Ask me about my trade, the levels or trading in general.`};
+ if(/(how are you|how.?s it going|how do you do|you (good|ok|okay)\b|what.?s up|how.?s your day)/.test(t))return{text:`I am doing well, thank you. ${me.pos?'I am in a trade and watching it.':'No open trade, so I am watching the charts.'} Today the room is ${mon(me.acct.today)}. How can I help?`};
+ if(/(who are you|your name|what are you|introduce|what do you do|tell me about yourself|what is your (job|role|purpose))/.test(t))return{text:`I am the ${me.name} bot. I am a ${role}: I ${me.style==='day'?'day trade on 15M gaps with 5M confirmation':'scalp on 5M gaps with 1M timing'}, ${me.sym} only. My ${mate?'partner is the '+mate.name+' bot, and we':'pair'} share ideas while we work. I also keep the stop under ${me.cap.toFixed(2)} points.`};
+ if(/(nice to meet|pleased to meet|good to see)/.test(t))return{text:'Nice to meet you too. Welcome to the trading room.'};
+ if(/^(bye|goodbye|see you|good night|goodnight|later|cya)\b/.test(t))return{text:'Goodbye. I will keep watching the charts. Come back any time.'};
+ if(/^(thanks|thank you|thx|cheers|ok|okay|cool|nice|great|good job|well done)\b/.test(t)&&words<=5)return{text:'Anytime. Back to the charts.'};
+ // trading knowledge
+ const anyMkt=Object.values(MKT).some(r=>r.test(t));
+ if(!anyMkt)for(const [re,txt] of GLOSS)if(re.test(t)&&(/(what|explain|mean|define|how does|how do|tell me|difference|why)/.test(t)||words<=3))return{text:txt};
+ const strong=anyMkt||/(trad|market)/.test(t);
+ if(!TRADE.test(t)||(OFF.test(t)&&!strong))return{text:`I can say hello and talk about trading and trade news, and that is all. Ask me about ${me.sym}, my bias, levels, stops, or what a trading term means.`};
+ if(!t.includes('news:')){
+  const other=Object.keys(MKT).find(k=>k!==me.key&&MKT[k].test(t)),mine=MKT[me.key].test(t);
+  if(other&&!mine){
+   if(mate&&mate.key===other)return{text:`That is my partner's market. Let me ask the ${mate.name} bot.`,ask:{to:mate.i,q:q}};
+   return{text:`I only follow ${me.sym}. ${MNAME[other][0].toUpperCase()+MNAME[other].slice(1)} is on another desk, so tap the microphone over the bot that trades it.`};
+  }
+ }
+ if(/(news|headline|\bfed\b|fomc|cpi|nfp|payroll|inflation|etf|\bsec\b|geopolit|rate (cut|hike)|central bank|opec|economic|earnings)/.test(t)){
+  const head=t.includes('news:')?q.slice(q.toLowerCase().indexOf('news:')+5).trim():q;
+  const r=readNews(head);
+  if(r.hit){
+   const mineV=r[me.key],agree=me.dir&&((mineV>0&&me.dir>0)||(mineV<0&&me.dir<0));
+   return{news:{headline:head,read:`Gold ${lean(r.gold)} · Nasdaq ${lean(r.nasdaq)} · BTC ${lean(r.btc)}`},text:`Reading that headline: ${r.why.join(' and ')}. I lean ${lean(r.gold)} on gold, ${lean(r.nasdaq)} on Nasdaq and ${lean(r.btc)} on bitcoin. ${mineV&&me.dir?(agree?'That matches my '+(me.dir>0?'long':'short')+' bias.':'That cuts against my '+(me.dir>0?'long':'short')+' bias, so I stay careful.'):''} My rules still decide: I only trade when 4H and 1H agree and a setup appears.`};
+  }
+  if(t.includes('news:')||t.split(/\s+/).length>8)return{news:{headline:head,read:'No clear read on gold, Nasdaq or BTC'},text:'I cannot tie that headline to gold, Nasdaq or bitcoin direction with my keyword rules, so I treat it as neutral and keep following the charts.'};
+  return{text:'I cannot see live headlines from this page. Paste one like "news: Fed cuts rates" and I will say how I would read it. Gold reacts to the dollar and yields, Nasdaq to rates and tech earnings, bitcoin to liquidity and ETF flows.'};
+ }
+ if(/(position|open trade|my trade|in a trade|floating|are you in)/.test(t)||/\b(p&l|pnl)\b/.test(t))
+  return me.pos?{text:`I am ${me.pos.dir>0?'long':'short'} ${me.sym} from ${f(me,me.pos.entry)}. Stop ${f(me,me.pos.sl)}, target ${f(me,me.pos.tp)}, floating ${mon(me.pos.pl)}. Setup: ${me.pos.setup}.`}:{text:`No open trade. ${me.block?'I am '+me.block.toLowerCase()+'.':'I am watching for a setup.'}`};
+ if(/(why.*(not|no|aren.?t|isn.?t|don.?t).*(trad|enter|entry|buy|sell|position)|not trading|no trade|why.*waiting)/.test(t)){
+  const r=[];if(me.block)r.push('I am '+me.block.toLowerCase());if(!me.dir)r.push('4H is '+w(me.b4)+' and 1H is '+w(me.b1)+', so they do not agree');if(me.cool>0)r.push('I am in a short cooldown after my last trade');if(me.lastSkip)r.push('my last skipped setup was: '+me.lastSkip);
+  return{text:r.length?'Because '+r.join('; ')+'.':`Bias is fine. I am waiting for ${me.style==='day'?'a closed 5m candle back inside a 15m gap, or a sweep of a marked level':'a 1m close back inside a 5m gap, or a wick sweep of a marked level'}, with a stop under ${me.cap.toFixed(2)}.`};
+ }
+ if(/(time.?frame|which chart|switch(ing)? chart|screen)/.test(t))return{text:me.style==='day'?'4H and 1H set the direction. 15M shows the gaps and the marked levels. 5M times the entry. My desk screen switches between them.':'4H and 1H set the direction. 5M shows the gaps and the marked levels. 1M times the entry. My desk screen switches between them.'};
+ if(/(bias|trend|direction|which way|going up|going down|bullish|bearish|\b4h\b|\b1h\b|higher time)/.test(t))return{text:`${me.sym}: 4H is ${w(me.b4)}, 1H is ${w(me.b1)}. ${biasLine(me)}`};
+ if(/(level|support|resist|previous|\bhigh|\blow|s\/r)/.test(t)){
+  const n=near(me),p=[];if(n.dn)p.push(`nearest level below is ${f(me,n.dn.p)}, the ${lname(n.dn)}, ${(me.price-n.dn.p).toFixed(me.dec)} away`);if(n.up)p.push(`nearest above is ${f(me,n.up.p)}, the ${lname(n.up)}, ${(n.up.p-me.price).toFixed(me.dec)} away`);
+  return{text:p.length?`${me.sym} is at ${f(me,me.price)}. The ${p.join(', and the ')}. I have ${me.levels.length} levels marked.`:'I have no levels marked near price yet.'};
+ }
+ if(/(\bstop|\bsl\b|risk|stake|multiplier|sizing|position size)/.test(t))return{text:`My stop has to be ${me.cap.toFixed(2)} points or less or I skip the trade. Each trade risks ${me.riskPct}% of $${me.acct.cap.toFixed(2)}, about $${me.riskMoney.toFixed(2)}. The stop goes past the gap or the sweep wick. I move it to break-even at 1R in paper mode, and on Deriv the contract carries its own stop and target. Up to ${me.maxOpen} bots can be in trades at once.`};
+ if(/(strateg|setup|fvg|gap|sweep|entry|entries|sniper|scalp|day trad|how do you trade|rules)/.test(t))return{text:me.style==='day'?`I am a day trader. 4H and 1H must agree. Then on 15M I look for a fair value gap that price returns to, or a sweep of a marked level, and a closed 5M candle confirms. The stop sits past the gap or wick, the target is the next level at 2 to 4.5 times my risk, and I can hold up to 12 hours.`:`I am a scalper. 4H and 1H must agree. Then on 5M I look for a fair value gap that price returns to, or a wick that sweeps a marked level and closes back. A 1M candle confirms, I enter, and the stop sits just past the gap or wick. Target is the next level, 1.5 to 3 times my risk, and I leave after 2 hours at most.`};
+ if(/(capital|pool|compound|\bwins?\b|balance|account)/.test(t))return{text:me.acct.phase==='main'?`We trade main capital of $${me.acct.main.toFixed(2)} until 4 trades win. Wins so far: ${Math.min(me.acct.wins,4)} of 4. After that, only the profit pool is used.`:`We are trading the profit pool only, $${me.acct.cap.toFixed(2)}. Main capital of $${me.acct.main.toFixed(2)} is kept aside.`};
+ if(/(window|session|hours|when do you trade|what time)/.test(t))return{text:me.win.on?`I open new trades between ${me.win.start} and ${me.win.end} on your device clock. The window is ${me.win.open?'open now':'closed now'}. Open trades are still managed outside it.`:'The trading window is off for this mode, so I can trade any time.'};
+ if(/(result|stats|performance|today|how are you doing|how.*doing|how.*going)/.test(t))return{text:`${me.stats.n} trades so far: ${me.stats.w} wins, ${me.stats.l} losses, ${me.stats.be} break-even, net ${mon(me.stats.money)}. Today for the whole room is ${mon(me.acct.today)}.`};
+ if(/(volatil|\batr\b|range|spread)/.test(t))return{text:`Average candle range on ${me.sym}: 1M about ${f(me,me.atr1)}, 5M about ${f(me,me.atr5)}, 15M about ${f(me,me.atr15)}, 1H about ${f(me,me.atr60)}.`};
+ if(/(price|where is|trading at|current)/.test(t))return{text:`${me.sym} is at ${f(me,me.price)}. My bias is ${me.dir>0?'long':me.dir<0?'short':'none'}.`};
+ if(/(should i|can i|good time|buy now|sell now)/.test(t))return{text:`I cannot tell you what to do with your money. My read: 4H is ${w(me.b4)}, 1H is ${w(me.b1)}, ${me.dir?'I look for '+(me.dir>0?'longs':'shorts')+' only after a clean setup':'so I am not trading yet'}. ${me.pos?'I am already in a trade.':'No setup right now.'}`};
+ if(/(deriv|demo|paper|live)/.test(t))return{text:me.kind==='live'?'I am connected to a live Deriv account. Orders are real money.':me.kind==='demo'?'I am connected to a Deriv demo account. Orders are demo money.':me.kind==='paper'?'I am on live Deriv prices but only paper trading, no orders are sent.':'I am on a simulated feed, paper trading only.'};
+ if(/(status|doing|what are you|scan|desk)/.test(t))return{text:`I am ${me.state.toLowerCase()}. ${me.pos?'I have an open trade.':'No open trade.'} My bias is ${me.dir>0?'long':me.dir<0?'short':'none'}.`};
+ return{text:'Not sure what you mean. Try asking about my bias, levels, open trade, stops, strategy, why I am not trading, or paste a headline with "news:".'};
+}
+const TIPS=[
+ 'Wait for the candle to close back inside the gap before entering. A wick alone is not confirmation.',
+ 'Put the stop beyond the sweep wick, never inside it.',
+ 'If the stop needs more than my limit, skip it. There is always another setup.',
+ 'Move to break-even at 1R so a winner cannot turn into a loser.',
+ 'Trade only inside the window. Outside it we rest and manage open trades only.',
+ 'After four wins only the profit is at risk. That keeps the main capital safe.',
+ 'When 4H and 1H disagree there is no trade. Chopping around costs more than waiting.',
+ 'Previous day high and low are magnets. Watch for sweeps there first.'
+];
+const bw=s=>s.dir>0?'long bias':s.dir<0?'short bias':'no bias';
+const stl=s=>s.pos?`I am ${s.pos.dir>0?'long':'short'} from ${f(s,s.pos.entry)}, floating ${mon(s.pos.pl)}.`:(s.dir?`No trade. Bias is ${s.dir>0?'long':'short'}, waiting for a setup.`:'No trade and no bias.');
+// Pair chat only: scalpers (bots 0 and 1) talk to each other, day traders (bots 2 and 3) talk to each other.
+// who is the bot index (0..3). n picks the pair and the topic.
+function chat(n,bots){
+ const pair=n%2===0?0:1,topic=Math.floor(n/2)%5,A=bots[pair*2],B=bots[pair*2+1],a=pair*2,b=pair*2+1,day=pair===1;
+ const edge=day?'a 15M gap and a closed 5M candle':'a 5M gap and a 1M close';
+ if(topic===0)return[
+  {who:a,text:`${A.name}: 4H ${w(A.b4)}, 1H ${w(A.b1)}, ${bw(A)}. What are you seeing on ${B.sym}?`},
+  {who:b,text:`4H ${w(B.b4)}, 1H ${w(B.b1)}, ${bw(B)}. ${A.dir&&B.dir&&A.dir===B.dir?'We both lean the same way, so the risk adds up. I keep size normal.':A.dir&&B.dir?'We disagree, so the market is mixed. I stay picky.':'I wait until both time frames line up.'}`},
+  {who:a,text:day?'Day trades need patience. We wait for the gap.':'Scalps need clean 1M confirmation. Rules first.'}];
+ if(topic===1){const x=near(A),y=near(B);return[
+  {who:a,text:x.dn?`${A.sym} sits ${(A.price-x.dn.p).toFixed(A.dec)} above its ${lname(x.dn)} at ${f(A,x.dn.p)}. A sweep and reclaim there would be my long.`:`No level close under ${A.sym} yet.`},
+  {who:b,text:y.up?`${B.sym} is ${(y.up.p-B.price).toFixed(B.dec)} under the ${lname(y.up)} at ${f(B,y.up.p)}. That is my target zone, or a short if it rejects.`:`Nothing close above ${B.sym}. I wait.`},
+  {who:a,text:'Good. Marked levels first, entries second.'}]}
+ if(topic===2){const i=((n*3)%TIPS.length+TIPS.length)%TIPS.length;return[
+  {who:a,text:`Tip for us: ${TIPS[i]}`},
+  {who:b,text:`Agreed. ${TIPS[(i+3)%TIPS.length]}`}]}
+ if(topic===3)return[
+  {who:a,text:`${A.stats.n} trades so far: ${A.stats.w}W ${A.stats.l}L ${A.stats.be}BE, ${mon(A.stats.money)}. And you?`},
+  {who:b,text:`${B.stats.n} trades: ${B.stats.w}W ${B.stats.l}L ${B.stats.be}BE, ${mon(B.stats.money)}. ${B.stats.n===0?'Few setups, so we wait for '+edge+'.':'Break-even exits are protecting us.'}`},
+  {who:a,text:A.acct.phase==='main'?`We are at ${Math.min(A.acct.wins,4)} of 4 wins before the profit pool takes over.`:'We are on the profit pool now, so we protect it.'}];
+ return[
+  {who:b,text:`Risk check: my stop is ${B.cap.toFixed(2)} or less on ${B.sym}, and yours is ${A.cap.toFixed(2)} on ${A.sym}.`},
+  {who:a,text:`Each trade risks ${A.riskPct}% of $${A.acct.cap.toFixed(2)}. Entry needs ${edge}. ${A.pos?'I am in a trade now.':'No trade yet.'}`},
+  {who:b,text:`Daily loss limit is $${A.dayLoss.toFixed(2)}, today is ${mon(A.acct.today)}. Small risk, clean entries, repeat.`}];
+}
+const tline=s=>s.pos?`${s.name}: ${s.pos.dir>0?'long':'short'} ${s.sym} from ${f(s,s.pos.entry)}, stop ${f(s,s.pos.sl)}, target ${f(s,s.pos.tp)}, floating ${mon(s.pos.pl)}`:`${s.name}: no open trade${s.block?' ('+s.block.toLowerCase()+')':s.dir?', '+(s.dir>0?'long':'short')+' bias':', no bias'}`;
+const report={
+ open:(s,n)=>`Heads up: ${s.name} bot just went ${s.pos.dir>0?'long':'short'} ${s.sym} at ${f(s,s.pos.entry)}. Stop ${f(s,s.pos.sl)}, target ${f(s,s.pos.tp)}. Setup: ${s.pos.setup}. ${n} of 4 bots in trades.`,
+ close:(r,s)=>`${r.name} bot closed its ${r.side==='BUY'?'long':'short'} at ${r.exit.toFixed(s.dec)}: ${r.be?'break-even':r.win?'a win':'a loss'} of ${mon(r.money)} (${r.reason}). Today ${mon(s.acct.today)}.`,
+ summary:(bots,x)=>{const open=bots.filter(s=>s.pos);return`Trade report. ${open.length} of 4 bots in trades. ${open.length?open.map(tline).join('. ')+'. ':''}Today ${mon(bots[0].acct.today)} over ${x.hist.length} closed trade${x.hist.length===1?'':'s'}, ${x.hist.filter(r=>r.win).length} won. ${bots[0].acct.phase==='main'?'Wins toward profit pool: '+Math.min(bots[0].acct.wins,4)+' of 4.':'Trading the profit pool, $'+bots[0].acct.cap.toFixed(2)+'.'}`},
+ check:s=>s.pos?`Checking ${s.name}: ${s.pos.dir>0?'long':'short'} from ${f(s,s.pos.entry)}, floating ${mon(s.pos.pl)}. Stop and target are in place.`:`Checking ${s.name}: no open trade. ${s.block?'Bot is '+s.block.toLowerCase()+'.':'Waiting for a setup.'}`
+};
+function monitor(q,bots,x){
+ const t=String(q||'').toLowerCase().trim(),g=bots[0];
+ if(!t)return{text:'I did not catch that. Ask me for a trade report.'};
+ if(/(how are you|who are you|your name|what do you do)/.test(t))return{text:'I am the Monitor bot. I watch the four trading bots and report every trade to you. I am doing well, thanks. Ask me for a report, open trades or today\'s results.'};
+ if(/^(hi|hello|hey|yo|good (morning|afternoon|evening))\b/.test(t)&&t.split(/\s+/).length<=4)return{text:'Monitor bot here. I watch all four trading bots and report to you. Ask for a report, open trades, or today\'s results.'};
+ if(/^(thanks|thank you|cheers|ok|okay)\b/.test(t)&&t.split(/\s+/).length<=4)return{text:'Anytime. I will keep watching.'};
+ if(!(TRADE.test(t)||/(report|summary|update|overview|history|closed|recent|open|floating)/.test(t))||(OFF.test(t)&&!/(gold|btc|bitcoin|nasdaq|trad|market)/.test(t)))return{text:'I only talk about trading and trade reports. Ask me for a report, open trades or today\'s results.'};
+ if(/(capital|pool|compound|wins?|limit|balance|account)/.test(t))return{text:g.acct.phase==='main'?`Trading main capital of $${g.acct.main.toFixed(2)}. ${Math.min(g.acct.wins,4)} of 4 wins so far, then only profit is used. Daily loss limit $${g.dayLoss.toFixed(2)}, today ${mon(g.acct.today)}.`:`Trading the profit pool only, $${g.acct.cap.toFixed(2)}. Main capital $${g.acct.main.toFixed(2)} is kept aside. Daily loss limit $${g.dayLoss.toFixed(2)}.`};
+ const sel=/(scalp)/.test(t)?bots.filter(s=>s.style==='scalp'):/(day trad|day desk|day bot)/.test(t)?bots.filter(s=>s.style==='day'):Object.keys(MKT).filter(k=>MKT[k].test(t)).length?bots.filter(s=>MKT[s.key].test(t)):null;
+ if(sel&&sel.length&&!/(report|summary)/.test(t))return{text:sel.map(tline).join('. ')+'.'};
+ if(/(report|summary|status|update|overview|how are (they|the bots)|what.*(happening|going on)|how is everything)/.test(t))return{text:report.summary(bots,x)};
+ if(/(open|position|floating|in a trade|live trade|running)/.test(t)){const o=bots.filter(s=>s.pos);return{text:o.length?o.map(tline).join('. ')+'.':'No bot is in a trade right now.'}}
+ if(/(last|recent|history|closed|previous|trades today|today.s trades|what trades)/.test(t)){
+  const h=x.hist.slice(-4).reverse();return{text:h.length?'Latest closed trades: '+h.map(r=>`${r.name} ${r.side.toLowerCase()} ${r.be?'break-even':r.win?'win':'loss'} ${mon(r.money)}`).join('; ')+'.':'No closed trades yet today.'};
+ }
+ if(/(profit|loss|p&l|pnl|today|net|made|lost|earn|result|perform)/.test(t))return{text:`Today is ${mon(g.acct.today)} over ${x.hist.length} closed trade${x.hist.length===1?'':'s'}. ${bots.map(s=>s.name+' '+mon(s.stats.money)).join(', ')} this session.`};
+ if(/(deriv|demo|paper|live|connect|mode)/.test(t))return{text:g.kind==='live'?'Connected to a live Deriv account. Orders are real money.':g.kind==='demo'?'Connected to a Deriv demo account.':g.kind==='paper'?'Paper trading on live Deriv prices. No orders are sent.':'Simulated feed, paper trading only.'};
+ if(/(news|headline|\bfed\b|cpi|nfp|inflation)/.test(t))return{text:'Headlines are the trading bots\' job. Tap the microphone over a trading bot and say "news:" then the headline. I only report on trades.'};
+ if(/(bias|level|support|resist|strateg|setup|stop|entry|fvg|sweep|time.?frame|risk)/.test(t))return{text:`I only monitor and report. For setups and levels ask the trading bots. For now: ${bots.map(s=>s.name+' '+(s.dir>0?'long':s.dir<0?'short':'no')+' bias').join(', ')}.`};
+ return{text:'Try asking me for a report, open trades, last trades, today\'s profit, or the capital status.'};
+}
+return{answer,chat,readNews,monitor,report,TRADE};
+})();
+if(typeof module!=='undefined')module.exports=Brain;
+
+</script>
+<script id="main">
+(()=>{
+const mount=document.getElementById('scene');
+if(!window.THREE){mount.innerHTML='<p style="padding:24px;color:#14233f">The 3D engine could not load. Check your connection and reload.</p>';return}
+const THREE=window.THREE;
+const $=id=>document.getElementById(id);
+
+// ---------- Settings, account and history ----------
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const MK={
+ gold:{key:'gold',name:'Gold',symbol:'XAU/USD',start:2650,sigma:.7,dec:2,seed:1207,sCap:6,dCap:20,symKey:'symG',mulKey:'mulG'},
+ nasdaq:{key:'nasdaq',name:'Nasdaq',symbol:'NAS100',start:21000,sigma:5,dec:1,seed:3301,sCap:25,dCap:90,symKey:'symN',mulKey:'mulN'},
+ btc:{key:'btc',name:'BTC',symbol:'BTC/USD',start:95000,sigma:28,dec:1,seed:5521,sCap:60,dCap:700,symKey:'symB',mulKey:'mulB'}
+};
+const BOTSPEC=[
+ {style:'scalp',col:'#6f95ff',hex:0x2f56c4,acc:0xc2c9d6},
+ {style:'scalp',col:'#9db6ff',hex:0x3a62d0,acc:0xcdd3de},
+ {style:'day',col:'#b4bccb',hex:0xb4bccb,acc:0x2f56c4},
+ {style:'day',col:'#dde2ea',hex:0xc4cad6,acc:0x3a62d0}
+];
+const NB=4,MON=4,MAXOPEN=4,CAP_BOOST_AT=100,CAP_BOOST_X=1.5;
+const DEF={feed:'sim',account:'paper',api:'new',appId:'',acctId:'',symG:'frxXAUUSD',symB:'cryBTCUSD',symN:'OTC_NDX',bm:['gold','nasdaq','btc','gold'],capital:100,riskPct:2,mulG:100,mulB:100,mulN:100,minStake:1,maxStake:50,dayLoss:10,winOn:true,winStart:'23:30',winEnd:'15:30'};
+const cfg=Object.assign({},DEF,store.get('fvg2.cfg',{}));
+if(!Array.isArray(cfg.bm)||cfg.bm.length!==NB||cfg.bm.some(k=>!MK[k]))cfg.bm=DEF.bm.slice();
+let token='';           // API token lives in memory only
+let armed=true;
+let acct={realised:0,wins:0,phase:'main',hist:[]};
+let sessionKind='sim';  // sim | paper | demo | live
+let deriv=null;
+const todayKey=()=>sessionKind==='sim'?'sim':new Date().toLocaleDateString('en-CA');
+const acctKey=()=>'fvg2.acct.'+sessionKind;
+function loadAcct(){acct=sessionKind==='sim'?{realised:0,wins:0,phase:'main',hist:[]}:Object.assign({realised:0,wins:0,phase:'main',hist:[]},store.get(acctKey(),{}))}
+function saveAcct(){if(sessionKind!=='sim')store.set(acctKey(),acct)}
+const capitalInUse=()=>acct.phase==='main'?cfg.capital:Math.max(0,acct.realised);
+const dayMoney=()=>acct.hist.filter(r=>r.day===todayKey()).reduce((s,r)=>s+r.money,0);
+const toMin=s=>{const [h,m]=String(s).split(':').map(Number);return(h||0)*60+(m||0)};
+function inWindow(){
+ if(!cfg.winOn||sessionKind==='sim')return true;
+ const d=new Date(),n=d.getHours()*60+d.getMinutes(),s=toMin(cfg.winStart),e=toMin(cfg.winEnd);
+ return s<=e?(n>=s&&n<e):(n>=s||n<e);
+}
+function blockReason(){
+ if(!armed)return'NOT STARTED';
+ if(!inWindow())return'OFF HOURS';
+ if(-dayMoney()>=cfg.dayLoss)return'DAILY LIMIT';
+ if(capitalInUse()<cfg.minStake)return'NO CAPITAL';
+ if(sessionKind==='demo'||sessionKind==='live'){if(!deriv||!deriv.ok)return'DISCONNECTED'}
+ return null;
+}
+// Stake from risk: risk money = capital in use × risk %. Multiplier P/L ≈ stake × multiplier × price move / entry.
+function sizer(m,plan){
+ const K=capitalInUse(),risk$=K*cfg.riskPct/100,mult=cfg[MK[m.cfg.key].mulKey],r=plan.risk,entry=plan.entry;
+ if(K<cfg.minStake)return{ok:false,reason:'capital in use is below the minimum stake'};
+ let stake=Math.max(risk$*entry/(mult*r),cfg.minStake);
+ if(stake>cfg.maxStake)stake=cfg.maxStake;
+ stake=Math.round(stake*100)/100;
+ let sl=stake*mult*r/entry;
+ if(sl>risk$*1.5+1e-9)return{ok:false,reason:'smallest stake $'+stake.toFixed(2)+' would risk $'+sl.toFixed(2)+', allowed is $'+(risk$*1.5).toFixed(2)};
+ if(stake>K)return{ok:false,reason:'stake $'+stake.toFixed(2)+' is more than capital in use'};
+ if(sl>=stake)return{ok:false,reason:'multiplier too high for this stop distance'};
+ const tp=stake*mult*Math.abs(plan.tp-entry)/entry;
+ return{ok:true,stake,mult,slAmt:Math.round(sl*100)/100,tpAmt:Math.round(tp*100)/100};
+}
+
+// ---------- Markets and bots ----------
+const eng=[];        // one engine per trading bot (same seed per market, so bots on one market share one price path)
+const capFor=i=>{const k=cfg.bm[i],sp=BOTSPEC[i];return sp.style==='day'?MK[k].dCap:MK[k].sCap*(acct&&acct.realised>=CAP_BOOST_AT?CAP_BOOST_X:1)};
+const botCfg=i=>{const k=cfg.bm[i],sp=BOTSPEC[i];return Object.assign({},MK[k],{style:sp.style,name:MK[k].name+(sp.style==='day'?' Day':' Scalper'),cap:capFor(i),dsym:cfg[MK[k].symKey]})};
+const openCount=ex=>eng.filter(m=>m!==ex&&(m.pos||m.pending)).length;
+function hook(m){
+ m.gate=mm=>blockReason()===null&&openCount(mm)<MAXOPEN;
+ m.sizer=sizer;m.onClosed=onClosed;
+ m.orderLabel=sessionKind==='live'?'LIVE ORDER PLACED':sessionKind==='demo'?'DEMO ORDER PLACED':'paper order';
+ if(sessionKind==='demo'||sessionKind==='live'){m.broker=placeOrder;m.sellOpen=sellOne}
+ return m;
+}
+function useSim(){for(let i=0;i<NB;i++)eng[i]=hook(Engine.create(botCfg(i)));rebind()}
+function applyCaps(){
+ let changed=false;
+ eng.forEach((m,i)=>{const c=capFor(i);if(Math.abs(m.cap-c)>1e-9){m.cap=c;changed=true}});
+ if(changed){const g=acct.realised>=CAP_BOOST_AT;addLog(g?'$'+CAP_BOOST_AT+' profit reached. Scalper stop caps raised by 50% (gold $6 to $9).':'Scalper stop caps are back to their base size (gold $6).','info')}
+}
+const TF_LABEL={1:'1M',5:'5M',15:'15M',60:'1H',240:'4H'};
+const arrow=v=>v>0?'▲':v<0?'▼':'–';
+const biasText=m=>m.ctx.dir>0?'LONG bias':m.ctx.dir<0?'SHORT bias':'no bias · waiting';
+const money=v=>(v>=0?'+':'−')+'$'+Math.abs(v).toFixed(2);
+function onClosed(rec,m){
+ rec.day=todayKey();acct.hist.push(rec);if(acct.hist.length>500)acct.hist.shift();
+ acct.realised+=rec.money;if(rec.win)acct.wins++;
+ if(acct.phase==='main'&&acct.wins>=4&&acct.realised>0){
+  acct.phase='profit';addLog('4 successful trades reached · the profit pool ($'+acct.realised.toFixed(2)+') is now the trading capital. Main capital is no longer used.','info');
+ }
+ if(acct.phase==='profit'&&acct.realised<cfg.minStake)addLog('Profit pool is below the minimum stake · bots will stop opening trades. Main capital is untouched.','info');
+ if(-dayMoney()>=cfg.dayLoss)addLog('Daily loss limit of $'+cfg.dayLoss.toFixed(2)+' reached · no new trades today.','loss');
+ saveAcct();boardsDirty=true;reportClose(rec,m);
+}
+
+// ---------- Deriv client (new API and legacy API) ----------
+class Sock{
+ constructor(label){this.label=label;this.ws=null;this.rid=1;this.map=new Map();this.ping=null;this.alive=false}
+ open(url){return new Promise((res,rej)=>{
+  let ws;try{ws=new WebSocket(url)}catch(e){rej(new Error('This page is not allowed to open a Deriv connection ('+this.label+'). Host it on GitHub Pages.'));return}
+  this.ws=ws;let opened=false;
+  ws.onopen=()=>{opened=true;this.alive=true;this.ping=setInterval(()=>{try{ws.send(JSON.stringify({ping:1}))}catch(e){}},25000);res()};
+  ws.onerror=()=>{if(!opened)rej(new Error('Could not open the '+this.label+' connection. Live connections need a normal web page such as GitHub Pages, not a preview frame, and the address may be blocked on your network.'))};
+  ws.onclose=()=>{clearInterval(this.ping);this.alive=false;if(deriv&&deriv.ok){deriv.ok=false;addLog('Deriv '+this.label+' connection closed · bots will not open new trades until you reconnect.','loss');boardsDirty=true}};
+  ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}
+   const h=this.map.get(d.req_id);if(!h)return;
+   if(d.error){if(h.first){this.map.delete(d.req_id);h.rej(Object.assign(new Error(d.error.message||'Deriv error'),{code:d.error.code}))}return}
+   if(h.first){h.first=false;h.res(d)}
+   if(h.on)h.on(d);
+   if(!d.subscription)this.map.delete(d.req_id)};
+ })}
+ send(req,on){return new Promise((res,rej)=>{if(!this.ws||this.ws.readyState!==1){rej(new Error('Not connected to Deriv ('+this.label+')'));return}const id=this.rid++;req.req_id=id;this.map.set(id,{res,rej,on,first:true});this.ws.send(JSON.stringify(req))})}
+ close(){clearInterval(this.ping);try{this.ws&&this.ws.close()}catch(e){}this.ws=null;this.map.clear();this.alive=false}
+}
+const API_BASE='https://api.derivws.com/trading/v1/options';
+const Deriv={pub:new Sock('market data'),trade:null,mode:'new',
+ async connect(o){
+  this.mode=o.api;
+  if(o.api==='legacy'){
+   await this.pub.open('wss://ws.derivws.com/websockets/v3?app_id='+encodeURIComponent(o.appId||'1089'));
+   this.trade=this.pub;return;
+  }
+  await this.pub.open(API_BASE.replace('https','wss')+'/ws/public');
+  if(o.needTrade){
+   let acc=o.acctId;this.acctId=acc;
+   if(!acc){
+    let l;try{l=await fetch(API_BASE+'/accounts',{headers:{'Authorization':'Bearer '+o.token,'Deriv-App-ID':String(o.appId)}})}
+    catch(e){throw new Error('Could not reach Deriv to look up your account. The browser blocked the request or the network is offline: '+(e&&e.message||e))}
+    let j=null;try{j=await l.json()}catch(_){}
+    if(!l.ok||!j)throw new Error('Deriv refused the account lookup (HTTP '+l.status+'). '+(j&&j.errors&&j.errors[0]&&(j.errors[0].message||j.errors[0].code)||'Check the App ID and token.'));
+    const list=j.data||j.accounts||(Array.isArray(j)?j:[]);
+    const d=list.find(a=>a.account_type===o.want&&(a.status||'active')==='active');
+    if(!d)throw new Error('No active Options '+o.want+' account found on this token.');
+    acc=this.acctId=d.account_id||d.accountId||d.id||d.loginid;
+   }
+   let r;try{r=await fetch(API_BASE+'/accounts/'+encodeURIComponent(acc)+'/otp',{method:'POST',headers:{'Authorization':'Bearer '+o.token,'Deriv-App-ID':String(o.appId),'Content-Type':'application/json'}})}
+   catch(e){throw new Error('Could not reach the Deriv sign-in address ('+API_BASE+'/accounts/…/otp). The browser blocked the request or the network is offline: '+(e&&e.message||e))}
+   let j=null;try{j=await r.json()}catch(_){}
+   if(!r.ok||!j||!j.data||!j.data.url)throw new Error('Deriv refused the account sign-in (HTTP '+r.status+'). '+(j&&(j.errors&&j.errors[0]&&(j.errors[0].message||j.errors[0].code)||j.message||j.error&&(j.error.message||j.error))||'Check the App ID, account ID and token.'));
+   const isDemo=j.data.url.indexOf('/ws/demo')>=0,isReal=j.data.url.indexOf('/ws/real')>=0;
+   if(o.want==='demo'&&!isDemo)throw new Error('Stopped: '+acc+' is not a demo account.');
+   if(o.want==='real'&&!isReal)throw new Error('Stopped: '+acc+' is not a real account.');
+   this.trade=new Sock('trading');await this.trade.open(j.data.url);
+  }
+ },
+ close(){this.pub.close();if(this.trade&&this.trade!==this.pub)this.trade.close();this.trade=null},
+ sym(sym){return this.mode==='legacy'?{symbol:sym}:{underlying_symbol:sym}}
+};
+async function placeOrder(m,plan,sz){
+ const sym=m.cfg.dsym,T=Deriv.trade;
+ const pr=await T.send(Object.assign({proposal:1,amount:sz.stake,basis:'stake',contract_type:plan.dir>0?'MULTUP':'MULTDOWN',currency:deriv.currency,multiplier:sz.mult,limit_order:{stop_loss:sz.slAmt,take_profit:sz.tpAmt}},Deriv.sym(sym)));
+ const b=await T.send({buy:pr.proposal.id,price:pr.proposal.ask_price});
+ const id=b.buy.contract_id;
+ m.adopt(plan,sz,{id,entry:plan.entry});
+ T.send({proposal_open_contract:1,contract_id:id,subscribe:1},d=>{
+  const c=d.proposal_open_contract;if(!c||!m.pos||m.pos.id!==id)return;
+  const et=c.entry_tick||c.entry_spot;if(et&&!m.pos.entryFixed){m.pos.entry=+et;m.pos.entryFixed=true}
+  m.pos.live=+c.profit;
+  if(c.is_sold||c.status==='sold'||c.is_expired)m.brokerClosed(+c.profit,+(c.exit_tick||c.sell_spot)||m.price);
+ }).catch(()=>{});
+}
+function sellOne(m){
+ if(!m.pos||!m.pos.id)return Promise.resolve();
+ return Deriv.trade.send({sell:m.pos.id,price:0}).catch(e=>addLog('Could not close contract: '+e.message,'loss'));
+}
+let lastTickAt=0;
+const GRAN={240:14400,60:3600,15:900,5:300,1:60},NHIST={240:80,60:200,15:300,5:300,1:400};
+async function histReq(P,symbol,g,extra){
+ const base={ticks_history:symbol,style:'candles',granularity:g,end:'latest'};
+ try{return await P.send(Object.assign(base,{count:NHIST[Object.keys(GRAN).find(k=>GRAN[k]===g)]},extra||{}))}
+ catch(e){
+  if(Deriv.mode==='new'&&!(extra&&extra.subscribe)){return await P.send(Object.assign({},base,{count:NHIST[Object.keys(GRAN).find(k=>GRAN[k]===g)],underlying_symbol:symbol}))}
+  throw e}
+}
+// One subscription per symbol; every bot on that symbol gets the same candles.
+async function loadSymbol(symbol,bots){
+ const P=Deriv.pub,H={};
+ for(const tf of [240,60,15,5,1]){
+  const r=await histReq(P,symbol,GRAN[tf]);
+  H[tf]=(r.candles||[]).map(k=>({t:k.epoch/60,o:+k.open,h:+k.high,l:+k.low,c:+k.close}));
+ }
+ bots.forEach(m=>m.loadHistory(JSON.parse(JSON.stringify(H))));
+ let cur=null;
+ const sub=Object.assign({ticks_history:symbol,style:'candles',granularity:60,count:1,end:'latest',subscribe:1},Deriv.mode==='new'?{underlying_symbol:symbol}:{});
+ return P.send(sub,d=>{
+  const o=d.ohlc;if(!o)return;
+  const c={t:o.open_time/60,o:+o.open,h:+o.high,l:+o.low,c:+o.close};
+  lastTickAt=Date.now();
+  if(cur&&cur.t!==c.t)bots.forEach(m=>m.feed(cur,true));
+  cur=c;bots.forEach(m=>m.feed(c,false));dirty=true;
+ });
+}
+
+// ---------- Chart drawing (HUD + desk screens) ----------
+function levelColor(k){return k.startsWith('4H')?'#ffb02e':k.startsWith('1H')?'#4cc9f0':k.startsWith('PD')?'#c084fc':'#e6f1f7'}
+function levelTag(l){return l.kind==='S/R'?'S/R ×'+l.n:l.kind.replace(' high',' H').replace(' low',' L')}
+function drawChart(g,W,H,m,tf,o){
+ const fs=o.fs||10,top=o.top||16,right=o.right||fs*6.4,left=4,bot=fs+4;
+ g.save();g.fillStyle='#0b1424';g.fillRect(0,0,W,H);
+ const N={1:72,5:72,15:72,60:64,240:44}[tf],list=m.tf[tf].slice(-N);
+ if(!list.length){g.fillStyle='#7ea0d4';g.font=fs+'px Arial';g.fillText('Waiting for prices…',10,H/2);g.restore();return}
+ let lo=Infinity,hi=-Infinity;for(const c of list){if(c.l<lo)lo=c.l;if(c.h>hi)hi=c.h}
+ const pos=m.pos;if(pos)for(const v of[pos.entry,pos.sl,pos.tp]){if(v<lo)lo=v;if(v>hi)hi=v}
+ const pv=(hi-lo)*.08||1;lo-=pv;hi+=pv;
+ const y=p=>top+(hi-p)/(hi-lo)*(H-top-bot),cw=(W-left-right)/N,x=i=>left+(i+N-list.length+.5)*cw;
+ g.font=fs+'px Arial';g.textBaseline='middle';g.lineWidth=1;g.textAlign='left';
+ for(let k=0;k<=3;k++){const p=lo+(hi-lo)*k/3,yy=y(p);g.strokeStyle='#13284d';g.beginPath();g.moveTo(left,yy);g.lineTo(W-right,yy);g.stroke();g.fillStyle='#5f7fb0';g.fillText(p.toFixed(m.cfg.dec),W-right+3,yy)}
+ let lastY=-99;const lv=m.ctx.levels.filter(l=>l.p>=lo&&l.p<=hi).sort((a,b)=>b.p-a.p);
+ for(const l of lv){const yy=y(l.p),col=levelColor(l.kind),sr=l.kind==='S/R';
+  g.strokeStyle=col;g.globalAlpha=sr?.85:.7;g.lineWidth=sr?1.6:1;g.setLineDash(sr?[]:[5,4]);
+  g.beginPath();g.moveTo(left,yy);g.lineTo(W-right,yy);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  if(Math.abs(yy-lastY)>fs+1){g.fillStyle=col;g.textBaseline='bottom';g.fillText(levelTag(l)+' '+l.p.toFixed(m.cfg.dec),left+2,yy-1);g.textBaseline='middle';lastY=yy}}
+ const bw=Math.max(1,cw*.62);
+ list.forEach((c,i)=>{const up=c.c>=c.o,col=up?'#2ecc9a':'#ef5b6b',xx=x(i);g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1;
+  g.beginPath();g.moveTo(xx,y(c.h));g.lineTo(xx,y(c.l));g.stroke();
+  const y1=y(Math.max(c.o,c.c)),y2=y(Math.min(c.o,c.c));g.fillRect(xx-bw/2,y1,bw,Math.max(1,y2-y1))});
+ const tag=(p,txt,bg)=>{const yy=y(p),w=right-2,h=fs+4;g.fillStyle=bg;g.fillRect(W-right+1,yy-h/2,w,h);g.fillStyle='#fff';g.textAlign='left';g.fillText(txt,W-right+3,yy)};
+ const line=(p,col)=>{const yy=y(p);g.strokeStyle=col;g.lineWidth=1.2;g.setLineDash([2,3]);g.beginPath();g.moveTo(left,yy);g.lineTo(W-right,yy);g.stroke();g.setLineDash([])};
+ if(pos){line(pos.entry,'#ffffff');line(pos.sl,'#ef5b6b');line(pos.tp,'#2ecc9a');tag(pos.tp,'TP '+pos.tp.toFixed(m.cfg.dec),'#1b8f6c');tag(pos.sl,'SL '+pos.sl.toFixed(m.cfg.dec),'#b8394a');tag(pos.entry,'IN '+pos.entry.toFixed(m.cfg.dec),'#4b6a9a')}
+ line(m.price,'#6dd5f2');tag(m.price,m.price.toFixed(m.cfg.dec),'#1d5fa0');
+ if(!o.noTitle){g.fillStyle='#9fc3e8';g.textAlign='left';g.textBaseline='top';g.fillText(m.cfg.symbol+' · '+TF_LABEL[tf]+' · 4H '+arrow(m.ctx.b4)+' 1H '+arrow(m.ctx.b1)+' · '+biasText(m),left+2,2)}
+ g.restore();
+}
+
+
+// ---------- 3D scene: dark grey room with neon purple lighting ----------
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x101117);scene.fog=new THREE.Fog(0x101117,46,90);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc4c4dc,0x2a2a38,1.5));
+const keyL=new THREE.DirectionalLight(0xeae6ff,1.1);keyL.position.set(-8,15,9);keyL.castShadow=true;
+keyL.shadow.mapSize.set(1024,1024);
+{const sc=keyL.shadow.camera;sc.left=-19;sc.right=19;sc.top=19;sc.bottom=-19;sc.near=1;sc.far=50}
+keyL.shadow.bias=-.0005;keyL.shadow.normalBias=.03;scene.add(keyL);
+[[-9,5,3],[9,5,3],[0,5,-6],[0,5,8]].forEach(p=>{const l=new THREE.PointLight(0xa64dff,22,26,2);l.position.set(...p);scene.add(l)});
+const mat=(c,m=0,r=.45,e=0)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r,emissive:c,emissiveIntensity:e});
+const matp=(c,m=0,r=.55)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});   // no emissive
+function cube(parent,w,h,d,material,x,y,z,noShadow){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);if(!noShadow){o.castShadow=true;o.receiveShadow=true}parent.add(o);return o}
+function canvasTex(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+const FLOOR_Y=-.08;
+const ACC=0xb44cff;               // room accent: teal
+const animTex=[];                 // textures that scroll every frame {tex,sx,sy}
+const ledSegs=[];                 // light bars that ripple
+
+// walls: plain dark grey; the moving pattern is a separate fading overlay (see fxPlane)
+function wall(w,h,x,y,z,ry){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({color:0x2a2c36,roughness:.85,metalness:.05}));
+ m.position.set(x,y,z);m.rotation.y=ry;m.receiveShadow=true;scene.add(m);return m;
+}
+wall(30,7,0,3.4,-11.45,0);
+wall(23,7,-15.05,3.4,0,Math.PI/2);
+wall(23,7,15.05,3.4,0,-Math.PI/2);
+// floor: dark grey, slightly glossy
+{const f=new THREE.Mesh(new THREE.PlaneGeometry(30,23),new THREE.MeshStandardMaterial({color:0x22242c,roughness:.4,metalness:.25}));f.rotation.x=-Math.PI/2;f.position.set(0,FLOOR_Y,0);f.receiveShadow=true;scene.add(f)}
+cube(scene,30,.2,23,matp(0x1a1b22),0,-.19,0);
+// moving pattern that fades in and out: small diamonds and dots light up at random and disappear again
+const fxMats=[];
+const FX_V='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+const FX_F=`varying vec2 vUv;uniform float t;uniform vec2 cells;uniform vec3 colA;uniform vec3 colB;uniform float speed;uniform float seed;
+float h(vec2 p){return fract(sin(dot(p+seed,vec2(127.1,311.7)))*43758.5453);}
+void main(){
+ vec2 p=vUv*cells;vec2 id=floor(p);vec2 f=fract(p)-.5;
+ float r=h(id);float on=step(.42,r);                       // only some cells ever show a mark
+ float ph=t*speed*(.4+h(id+7.)*.6)+h(id+3.)*6.2831;
+ float a=pow(max(0.,sin(ph)),3.);                          // fades in, holds a moment, fades out
+ float shape=h(id+11.)>.5?1.-smoothstep(.16,.2,abs(f.x)+abs(f.y)):1.-smoothstep(.1,.14,length(f));
+ float ring=h(id+11.)>.5?(1.-smoothstep(.34,.38,abs(f.x)+abs(f.y)))-(1.-smoothstep(.28,.32,abs(f.x)+abs(f.y))):0.;
+ vec3 c=mix(colA,colB,h(id+5.));
+ float al=on*a*(shape+ring*.7);
+ gl_FragColor=vec4(c*1.25,al*.9);
+}`;
+function fxPlane(w,h,x,y,z,rx,ry,cellSize,seed,speed){
+ const mat2=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:FX_V,fragmentShader:FX_F,polygonOffset:true,polygonOffsetFactor:-2,
+  uniforms:{t:{value:0},cells:{value:new THREE.Vector2(Math.round(w/cellSize),Math.round(h/cellSize))},colA:{value:new THREE.Color(0xb44cff)},colB:{value:new THREE.Color(0x6f7bff)},speed:{value:speed},seed:{value:seed}}});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat2);m.rotation.x=rx;m.rotation.y=ry;m.position.set(x,y,z);m.renderOrder=1;scene.add(m);fxMats.push(mat2);return m;
+}
+fxPlane(30,7,0,3.4,-11.43,0,0,.9,1.,1.1);
+fxPlane(23,7,-15.03,3.4,0,0,Math.PI/2,.9,2.,1.0);
+fxPlane(23,7,15.03,3.4,0,0,-Math.PI/2,.9,3.,1.0);
+fxPlane(30,23,0,FLOOR_Y+.006,0,-Math.PI/2,0,1.2,4.,.9);
+
+// white and grey frame work with teal light bars that ripple
+const steel=matp(0x3a3d48,.2,.5),steelDk=matp(0x2b2d37,.3,.45);
+function led(w,h,d,x,y,z,idx){const m=new THREE.MeshStandardMaterial({color:ACC,emissive:ACC,emissiveIntensity:.8,roughness:.4});const o=cube(scene,w,h,d,m,x,y,z,true);ledSegs.push({m,i:idx});return o}
+for(let x=-12,k=0;x<=12;x+=4,k++){cube(scene,.16,6.4,.2,steel,x,3.3,-11.2);led(.06,5.9,.06,x+.13,3.3,-11.08,k)}
+for(let z=-8,k=0;z<=8;z+=4,k++){cube(scene,.2,6.1,.16,steel,-14.9,3.2,z);cube(scene,.2,6.1,.16,steel,14.9,3.2,z);led(.06,5.7,.06,-14.8,3.2,z,k+2);led(.06,5.7,.06,14.8,3.2,z,k+4)}
+cube(scene,30,.2,.4,steel,0,6.75,-11.2);for(let k=0;k<15;k++)led(2,.07,.07,-14+k*2,6.62,-11.0,k);
+for(const x of[-11,-7,7,11]){cube(scene,.4,6.3,.4,steelDk,x,3.1,-8.8)}
+for(let k=0;k<15;k++){led(2,.05,.05,-14+k*2,-.05,10.8,k)}
+for(let z=-9,k=0;z<=10;z+=2,k++){led(.05,.05,1.2,-14.5,-.05,z,k);led(.05,.05,1.2,14.5,-.05,z,k)}
+
+// moving floor signs: chevron lanes and scrolling text strips
+function chevronTex(col){
+ const c=document.createElement('canvas');c.width=128;c.height=128;const g=c.getContext('2d');
+ g.strokeStyle=col;g.lineWidth=14;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(34,20);g.lineTo(80,64);g.lineTo(34,108);g.stroke();
+ const t=canvasTex(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+function lane(x,z,w,len,rot,col,speed){
+ const t=chevronTex(col);t.repeat.set(Math.round(len/1.4),Math.max(1,Math.round(w/1.4)));animTex.push({tex:t,sx:-speed,sy:0});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(len,w),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.75,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;m.rotation.z=rot;m.position.set(x,FLOOR_Y+.012,z);scene.add(m);return m;
+}
+lane(0,-4.6,1.1,10,0,'#b44cff',.35);            // east: along the scan aisle
+lane(0,-6.4,1.1,10,0,'#ff4fd8',-.35);           // west
+function textStrip(x,z,w,text,bg,fg,speed){
+ const c=document.createElement('canvas');c.width=1024;c.height=96;const g=c.getContext('2d');
+ g.fillStyle=bg;g.fillRect(0,0,1024,96);g.fillStyle=fg;g.font='bold 40px Arial';g.textBaseline='middle';
+ const unit=text+'   ◆   ';let x2=0;while(x2<1100){g.fillText(unit,x2,50);x2+=g.measureText(unit).width}
+ const t=canvasTex(c);t.wrapS=THREE.RepeatWrapping;t.repeat.set(1,1);animTex.push({tex:t,sx:speed,sy:0});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,.9),new THREE.MeshBasicMaterial({map:t}));m.rotation.x=-Math.PI/2;m.position.set(x,FLOOR_Y+.014,z);scene.add(m);
+ cube(scene,w+.2,.03,1.1,matp(0x5a5e6d),x,FLOOR_Y+.004,z,true);return m;
+}
+textStrip(-6,5.5,10.5,'SCALP DESKS  ▸▸  1M–5M ENTRIES  ▸▸  SMALL STOPS','#2a1747','#d6b3ff',.1);
+textStrip(6,5.5,10.5,'DAY DESKS  ▸▸  15M GAPS  ▸▸  WIDER TARGETS','#3a1740','#ffb3f0',-.1);
+// pulsing ring pads: scanner pads and the refreshments zone
+const pads=[];
+function pad(x,z,col){const m=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide});const o=new THREE.Mesh(new THREE.RingGeometry(.55,.72,40),m);o.rotation.x=-Math.PI/2;o.position.set(x,FLOOR_Y+.02,z);scene.add(o);pads.push(o);return o}
+
+function screen(parent,x,y,z,w,h,cw,ch,draw){
+ cube(parent,w+.12,h+.12,.12,matp(0x1c1e27,.3,.4),x,y,z);
+ const c=document.createElement('canvas');c.width=cw;c.height=ch;const g=c.getContext('2d');draw(g,cw,ch);
+ const tex=canvasTex(c);const s=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex}));s.position.set(x,y,z+.071);parent.add(s);
+ return{g,tex,cw,ch};
+}
+// wall boards
+const liveBoard=screen(scene,0,5.1,-10.9,12,2.6,1536,333,()=>{});
+cube(scene,2.2,.2,.2,new THREE.MeshStandardMaterial({color:0xff3b4e,emissive:0xff3b4e,emissiveIntensity:0,roughness:.4}),0,6.62,-10.8,true);
+const airMat=scene.children[scene.children.length-1].material;
+const boardL=screen(scene,-9.6,3.6,-11.18,4.4,2.9,768,500,()=>{});
+const boardR=screen(scene,9.6,3.6,-11.18,4.4,2.9,768,500,()=>{});
+
+function desk(x,z,accent,mk){
+ const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+ cube(group,2.7,.14,1.4,matp(0x4a4d5a,.1,.35),0,1.08,0);cube(group,2.7,.05,1.4,matp(0x2f313b,.3,.4),0,.98,0);
+ for(const sx of[-1,1]){cube(group,.12,.9,1.2,matp(0x3a3d48,.2,.5),sx*1.2,.52,0)}
+ cube(group,2.4,.03,.03,new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:1.1}),0,.93,.7,true);
+ group.userData.screen=screen(group,0,2.05,-.42,1.8,.95,512,280,()=>{});
+ cube(group,.18,.5,.18,matp(0x5a5e6d,.4,.4),0,1.42,-.42);
+ cube(group,.7,.03,.28,matp(0x1c1e27,.3,.5),0,1.17,.28);   // keyboard
+ // chair
+ cube(group,.8,.18,.74,matp(accent,.1,.5),0,.55,1.65);cube(group,.8,.9,.14,matp(accent,.1,.5),0,1.0,2.02);
+ cube(group,.12,.5,.12,matp(0x4a4e5c,.4,.4),0,.28,1.65);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2;cube(group,.55,.07,.09,matp(0x4a4e5c,.3,.5),Math.cos(a)*.25,.06,1.65+Math.sin(a)*.25)}
+ const mic=new THREE.Object3D();mic.position.set(0,1.22,.62);group.add(mic);group.userData.mic=mic;
+ return group;
+}
+const DESK_X=[-9,-3,3,9],DESK_Z=1.2;
+const deskObj=DESK_X.map((x,i)=>desk(x,DESK_Z,BOTSPEC[i].hex,i));
+
+// refreshments counter along the back wall
+(function(){
+ const g=new THREE.Group();g.position.set(0,0,-9.9);scene.add(g);
+ cube(g,9,1.0,.8,matp(0x3a3d48,.1,.5),0,.5,0);cube(g,9.2,.1,.95,matp(0x555867,.1,.3),0,1.05,0);
+ led(8.8,.04,.03,0,.25,.41,3);cube(g,8.8,.05,.03,matp(0x5a5e6d),0,.92,.41);
+ cube(g,.6,.7,.45,matp(0x1c1e27,.5,.4),-3.3,1.45,-.1);cube(g,.5,.07,.05,mat(0xffb04a,.2,.4,1.6),-3.3,1.66,.14);
+ for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.06,.045,.12,12),matp(0xffffff,.1,.5));c.position.set(-2.5+i*.2,1.17,.12);c.castShadow=true;g.add(c)}
+ const wd=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.5,16),mat(0x5ab4ff,.1,.2,.5));wd.position.set(-1.2,1.45,-.05);g.add(wd);cube(g,.5,.35,.45,matp(0x464957,.3,.4),-1.2,1.22,-.05);
+ [0xff6b6b,0x6bd6ff,0xffd36b,0x8dff9b].forEach((c,i)=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.3,12),mat(c,.1,.3,.25));b.position.set(.5+i*.28,1.25,.05);b.castShadow=true;g.add(b)});
+ cube(g,.9,.06,.5,matp(0x555867,.1,.5),2.6,1.12,0);[0xffb04a,0xff7a7a,0x9bff9b,0xffe27a].forEach((c,i)=>cube(g,.18,.1,.18,mat(c,.1,.5,.25),2.3+i*.2,1.2,0));
+ screen(scene,0,2.9,-11.18,3.2,.55,512,88,(gg,W,H)=>{gg.fillStyle='#0f1b2d';gg.fillRect(0,0,W,H);gg.strokeStyle='#22c1c3';gg.lineWidth=3;gg.strokeRect(3,3,W-6,H-6);gg.fillStyle='#dff';gg.font='bold 34px Arial';gg.textAlign='center';gg.textBaseline='middle';gg.fillText('REFRESHMENTS',W/2,H/2+2)});
+})();
+// two tech desks: news desk (left) and trade monitor (right)
+function techDesk(x,z,accent){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ cube(g,3.4,.14,1.5,matp(0x4a4d5a,.1,.35),0,1.05,0);cube(g,3.3,.04,1.4,matp(0x2f313b,.3,.4),0,.96,0);
+ cube(g,3.4,.04,.04,new THREE.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:1.1}),0,.92,.76,true);
+ for(const sx of[-1,1])cube(g,.1,1.0,1.3,matp(0x3a3d48,.2,.5),sx*1.55,.5,0);
+ const sc=screen(g,0,2.05,-.5,1.9,.95,512,260,()=>{});
+ for(const sx of[-1,1]){const sg=new THREE.Group();sg.position.set(sx*1.5,1.95,-.3);sg.rotation.y=-sx*.55;g.add(sg);
+  screen(sg,0,0,0,.95,.75,256,200,(gg,W,H)=>{gg.fillStyle='#0b1424';gg.fillRect(0,0,W,H);gg.strokeStyle='#'+accent.toString(16).padStart(6,'0');gg.lineWidth=2;gg.beginPath();for(let i=0;i<9;i++){const px=14+i*28,py=H*.6-Math.sin(i*.9+sx)*H*.22;i?gg.lineTo(px,py):gg.moveTo(px,py)}gg.stroke()})}
+ cube(g,.8,.18,.72,matp(accent,.1,.5),0,.55,1.65);cube(g,.8,.9,.14,matp(accent,.1,.5),0,1.0,2.02);cube(g,.12,.5,.12,matp(0x4a4e5c,.4,.4),0,.25,1.65);
+ return sc;
+}
+let lastNews=null,techKey='';
+const newsScr=techDesk(-10.5,-4.8,0xffb02e);
+const stratScr=techDesk(10.5,-4.8,0x9a8cff);
+// red close-all button on the monitor desk
+(function(){const g=new THREE.Group();g.position.set(10.5+1.05,1.14,-4.8+.35);scene.add(g);
+ cube(g,.5,.12,.5,matp(0x1c1e27,.5,.4),0,.06,0);cube(g,.5,.02,.5,mat(0xffc400,.3,.5,.4),0,.13,0);
+ const b=new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.1,24),mat(0xff2d3f,.2,.35,1.0));b.position.set(0,.2,0);b.castShadow=true;g.add(b);
+ const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='#10151f';x.fillRect(0,0,256,64);x.fillStyle='#ff6b78';x.font='bold 34px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('CLOSE ALL',128,34);
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(.5,.125),new THREE.MeshBasicMaterial({map:canvasTex(c)}));p.position.set(0,.09,.262);g.add(p)})();
+function wrapText(g,text,x,y,maxW,lh,maxLines){const words=String(text).split(/\s+/);let line='',n=0;for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>maxW&&line){g.fillText(line,x,y+n*lh);n++;line=w;if(n>=maxLines)return}else line=t}if(line&&n<maxLines)g.fillText(line,x,y+n*lh)}
+
+// ---------- Robots: round, friendly, simple colours ----------
+const HIP_Y=.72,LEG_LEN=1.115,ROOT_Y=FLOOR_Y+LEG_LEN-HIP_Y;
+function makeBot(name,col,accCol,opt){
+ opt=opt||{};
+ const root=new THREE.Group();scene.add(root);
+ const body=matp(col,.05,.38),soft=matp(accCol,.0,.45),dark=matp(0x141b2d,.2,.25),glow=mat(0xd9cfff,.0,.3,2.0),tip=mat(0xffffff,.0,.3,.6);
+ const put=(parent,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o};
+ const cap=(r,len)=>new THREE.CapsuleGeometry(r,len,6,16),sph=r=>new THREE.SphereGeometry(r,28,20);
+ const torso=put(root,sph(.43),body,0,1.08,0);torso.scale.set(1,1.1,.94);
+ const belly=put(root,sph(.3),soft,0,1.0,.33);belly.scale.set(1,1.05,.35);
+ const head=put(root,sph(.5),body,0,1.98,0);head.scale.set(1.12,.95,1.0);
+ const visor=put(root,sph(.4),dark,0,1.98,.3);visor.scale.set(1.06,.74,.55);
+ for(const s of[-1,1]){const eye=put(root,sph(.075),glow,s*.15,1.99,.505);eye.scale.set(.82,1.35,.4)}
+ for(const s of[-1,1]){
+  const ear=put(root,sph(.17),soft,s*.57,1.96,0);ear.scale.set(.6,1,1);
+  const ant=put(root,cap(.032,.2),body,s*.5,2.42,0);ant.rotation.z=-s*.36;
+  put(root,sph(.058),s>0?glow:tip,s*.57,2.58,0);
+ }
+ if(opt.headset){const band=put(root,new THREE.TorusGeometry(.56,.025,8,28,Math.PI),dark,0,1.98,0);const boom=put(root,new THREE.CylinderGeometry(.013,.013,.3,8),dark,-.58,1.78,.18);boom.rotation.x=-1.0;boom.rotation.z=.25;put(root,sph(.04),glow,-.54,1.66,.32)}
+ const hips=[],knees=[],arms=[];
+ for(const s of[-1,1]){
+  const arm=new THREE.Group();arm.position.set(s*.5,1.38,0);root.add(arm);
+  put(arm,cap(.115,.34),body,s*.04,-.3,0);
+  put(arm,sph(.135),soft,s*.06,-.62,.02);
+  arms.push(arm);
+  const hip=new THREE.Group();hip.position.set(s*.2,HIP_Y,0);root.add(hip);
+  put(hip,cap(.15,.38),soft,0,-.32,0);
+  const knee=new THREE.Group();knee.position.set(0,-.62,0);hip.add(knee);
+  put(knee,cap(.125,.2),soft,0,-.22,0);
+  const foot=put(knee,sph(.15),body,0,-.43,.07);foot.scale.set(1,.55,1.5);
+  hips.push(hip);knees.push(knee);
+ }
+ if(opt.tablet){const tb=new THREE.Group();tb.position.set(-.06,-.66,.2);tb.rotation.x=-.5;arms[0].add(tb);put(tb,new THREE.BoxGeometry(.36,.26,.03),dark,0,0,0);put(tb,new THREE.BoxGeometry(.32,.22,.012),glow,0,0,.018)}
+ const cup=new THREE.Mesh(new THREE.CylinderGeometry(.06,.045,.12,12),matp(0xffffff,.1,.5));cup.position.set(.08,-.66,.2);cup.visible=false;arms[1].add(cup);
+ root.userData={name,rig:{hips,knees,arms,cup}};root.position.y=ROOT_Y;return root;
+}
+function pose(bot,ph,amp,sit,drink,now){
+ const r=bot.userData.rig,A=.5*amp,sw=Math.sin(ph),e=sit*sit*(3-2*sit);
+ [-1,1].forEach((side,k)=>{
+  const hw=side*sw*A,kw=Math.max(0,-side*Math.cos(ph))*.9*amp,aw=-side*sw*A*.8;
+  r.hips[k].rotation.x=hw*(1-e)-1.2*e;
+  r.knees[k].rotation.x=kw*(1-e)+1.3*e;
+  let arm=aw*(1-e)+(-1.0+.07*Math.sin(now/110+k*2))*e;
+  if(k===1)arm=arm*(1-drink)+(-1.55+.06*Math.sin(now/260))*drink;
+  r.arms[k].rotation.x=arm;
+ });
+ r.cup.visible=drink>.05;
+ bot.position.y=(ROOT_Y-LEG_LEN*(1-Math.cos(A*sw)))*(1-e)+.05*e;
+}
+function label(text,bot,color){
+ const c=document.createElement('canvas');c.width=512;c.height=100;const g=c.getContext('2d');
+ rr(g,86,18,340,60,30);g.fillStyle='rgba(16,26,43,.94)';g.fill();g.font='bold 27px Arial';g.textAlign='center';g.fillStyle=color;g.fillText(text,256,58);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(c),transparent:true,depthWrite:false}));s.scale.set(1.25,.245,1);s.position.set(0,2.98,0);bot.add(s);
+}
+const V=(x,z)=>new THREE.Vector3(x,0,z);
+const SEAT_DZ=.62;
+const stations=[];
+function mkStation(i){
+ const x=DESK_X[i],sp=BOTSPEC[i],bot=makeBot('B'+i,sp.hex,sp.acc);
+ const dir=i%2===0?-1:1,home=V(x,DESK_Z+1),aisle=x+dir*2.3;
+ const scanP=V(x+dir*1.2,-3.4),counterP=V(-3.3+i*2.2,-8.5);
+ const mid=[home,V(aisle,DESK_Z+1),V(aisle,-2.2)];
+ bot.position.set(home.x,ROOT_Y,home.z+SEAT_DZ);bot.rotation.y=Math.PI;
+ pad(scanP.x,scanP.z,sp.hex);
+ return{i,bot,desk:deskObj[i],m:null,home,out:mid.concat([scanP]),ref:mid.concat([counterP]),color:sp.col,mode:'desk',timer:6+i*3,path:null,route:null,pi:0,ph:0,amp:0,sit:1,leaving:false,pendingTrip:null,drink:0,tfIdx:0,tfT:i,tf:240,lastRef:performance.now()-i*8000,info:null,state:'AT DESK',act:'',moved:0,yaw:Math.PI};
+}
+for(let i=0;i<NB;i++)stations.push(mkStation(i));
+pad(0,-8.5,0xb44cff);
+function rebind(){stations.forEach((s,i)=>{s.m=eng[i];s.info&&(s.info.last='');if(eng[i]&&s.nameLabel)s.nameLabel(eng[i])});dirty=true;boardsDirty=true}
+stations.forEach(s=>{
+ const c=document.createElement('canvas');c.width=768;c.height=300;const tex=canvasTex(c);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ sp.scale.set(3.1,1.21,1);sp.position.set(s.desk.position.x,4.1,s.desk.position.z-.4);sp.renderOrder=5;scene.add(sp);
+ s.info={c,tex,last:'',sprite:sp};
+ // name tag above the head follows the market assigned to this desk
+ let tagSprite=null;
+ s.nameLabel=m=>{if(tagSprite){s.bot.remove(tagSprite);tagSprite.material.map.dispose()}
+  const c2=document.createElement('canvas');c2.width=512;c2.height=100;const g=c2.getContext('2d');
+  rr(g,66,18,380,60,30);g.fillStyle='rgba(16,26,43,.94)';g.fill();g.font='bold 27px Arial';g.textAlign='center';g.fillStyle=s.color;g.fillText(m.cfg.name.toUpperCase(),256,58);
+  tagSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(c2),transparent:true,depthWrite:false}));tagSprite.scale.set(1.45,.283,1);tagSprite.position.set(0,2.98,0);s.bot.add(tagSprite)};
+});
+const mon={lastReportAt:performance.now(),lastSeen:0,lastBlock:null};   // report bookkeeping only (no monitor bot in the room)
+
+// ---------- Reports, snapshots ----------
+let boardsDirty=true,dirty=true,boardKey='',paused=false,speed=1;
+const SPEEDS=[1,3,8];
+const logEl=$('log'),statsEl=$('stats'),logRows=[];
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function addLog(msg,cls){logRows.unshift('<div class="'+(cls||'')+'">• '+esc(msg)+'</div>');if(logRows.length>60)logRows.pop();logEl.innerHTML=logRows.join('')}
+function posPL(m){const p=m.pos;if(!p)return 0;if(p.broker&&p.live!=null&&!isNaN(p.live))return p.live;const pl=(m.price-p.entry)*p.dir;return p.moneyPerPt?pl*p.moneyPerPt:pl}
+const reports=[];
+function snap(i){
+ const s=stations[i],m=eng[i],p=m.pos,k=capitalInUse();
+ return{i,name:m.cfg.name,key:m.cfg.key,style:m.cfg.style,sym:m.cfg.symbol,dec:m.cfg.dec,price:m.price,b4:m.ctx.b4,b1:m.ctx.b1,dir:m.ctx.dir,levels:m.ctx.levels,
+  pos:p?{dir:p.dir,entry:p.entry,sl:p.sl,tp:p.tp,setup:p.setup,pl:posPL(m)}:null,stats:m.stats,cap:m.cap,state:s.state,block:blockReason(),cool:m.cool,lastSkip:m.lastSkipText||'',
+  atr1:Engine.atr(m.tf[1],14),atr5:Engine.atr(m.tf[5],14),atr15:Engine.atr(m.tf[15],14),atr60:Engine.atr(m.tf[60],14),
+  acct:{phase:acct.phase,wins:acct.wins,cap:k,main:cfg.capital,realised:acct.realised,today:dayMoney()},riskPct:cfg.riskPct,riskMoney:k*cfg.riskPct/100,maxOpen:MAXOPEN,
+  win:{on:cfg.winOn&&sessionKind!=='sim',start:cfg.winStart,end:cfg.winEnd,open:inWindow()},kind:sessionKind,dayLoss:cfg.dayLoss};
+}
+const allSnaps=()=>eng.map((_,i)=>snap(i));
+function todayHist(){return acct.hist.filter(r=>r.day===todayKey())}
+function summaryText(){return Brain.report.summary(allSnaps(),{hist:todayHist()})}
+const nOpen=()=>eng.filter(m=>m.pos).length;
+function report(text,who,line){
+ reports.unshift({text,at:Date.now()});if(reports.length>20)reports.pop();
+ addLog('📋 '+text,'report');
+ if(who>=0&&line){say(who,line);speak(who,line)}
+ mon.lastReportAt=performance.now();techKey='';
+}
+function reportOpen(m){const i=eng.indexOf(m);if(i<0||!m.pos)return;const p=m.pos,d=m.cfg.dec;report(Brain.report.open(snap(i),nOpen()),i,'I am '+(p.dir>0?'long':'short')+' '+m.cfg.symbol+' at '+p.entry.toFixed(d)+'. Stop '+p.sl.toFixed(d)+', target '+p.tp.toFixed(d)+'.')}
+function reportClose(rec,m){const i=m?eng.indexOf(m):eng.findIndex(x=>x.cfg.name===rec.name);if(i<0)return;report(Brain.report.close(rec,snap(i)),i,rec.be?'Closed at break-even.':rec.win?'Closed with a win of '+money(rec.money)+'.':'Closed with a loss of '+money(rec.money)+'. On to the next setup.')}
+function monitorTick(now){
+ const br=blockReason();
+ if(br!==mon.lastBlock){
+  const was=mon.lastBlock;mon.lastBlock=br;
+  if(was!==null||br!==null){
+   if(br==='DAILY LIMIT')report('Daily loss limit reached. All four bots stop opening trades for today.',-1);
+   else if(br==='DISCONNECTED')report('Lost the Deriv connection. No new trades until you reconnect.',-1);
+   else if(br==='NO CAPITAL')report('The profit pool is below the minimum stake. Bots are stopped and your main capital is untouched.',-1);
+   else if(br==='OFF HOURS'&&sessionKind!=='sim')report('Trading window closed. Bots are resting and open trades are still watched.',-1);
+   else if(br===null&&was==='OFF HOURS')report('Trading window is open. Bots are back on the charts.',-1);
+  }
+ }
+ const open=nOpen(),n=eng.reduce((a,m)=>a+m.stats.n,0);
+ if(!paused&&now-mon.lastReportAt>300000&&(open||n!==mon.lastSeen)){mon.lastSeen=n;report(summaryText(),-1)}
+}
+
+// ---------- Tech desks (news desk, trade monitor) ----------
+function wrapAt(g,text,x,y,maxW,lh,maxLines){wrapText(g,text,x,y,maxW,lh,maxLines)}
+function drawTech(force){
+ const key=JSON.stringify([lastNews&&lastNews.at,eng.map(m=>[m.ctx.dir,!!m.pos,m.cool>0,m.pos?Math.round(m.price):0]),blockReason(),sessionKind,reports.length&&reports[0].at]);
+ if(!force&&key===techKey)return;techKey=key;
+ let g=newsScr.g,W=newsScr.cw,H=newsScr.ch;g.fillStyle='#0f1b2d';g.fillRect(0,0,W,H);g.strokeStyle='#ffb02e';g.lineWidth=3;g.strokeRect(6,6,W-12,H-12);
+ g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#ffb02e';g.font='bold 28px Arial';g.fillText('NEWS DESK',22,44);
+ g.fillStyle='#9fb2cc';g.font='17px Arial';
+ if(lastNews){g.fillStyle='#fff';g.font='bold 21px Arial';wrapAt(g,'“'+lastNews.text+'”',22,82,W-44,27,3);g.fillStyle='#6fe3e5';g.font='bold 19px Arial';wrapAt(g,lastNews.read,22,190,W-44,24,2);g.fillStyle='#9fb2cc';g.font='16px Arial';g.fillText('Read by the bots · keyword rules, not a live feed',22,238)}
+ else{g.fillText('No live headlines in this build.',22,82);g.fillStyle='#d0def2';g.font='19px Arial';wrapAt(g,'Tap the keyboard button by a bot and type  news: Fed cuts rates  to have it read.',22,126,W-44,26,3);g.fillStyle='#9fb2cc';g.font='16px Arial';g.fillText('Gold: dollar, yields, central banks',22,200);g.fillText('Nasdaq: rates, tech earnings, AI demand',22,222);g.fillText('BTC: liquidity, ETF flows, regulation',22,244)}
+ newsScr.tex.needsUpdate=true;
+ g=stratScr.g;W=stratScr.cw;H=stratScr.ch;g.fillStyle='#0f1b2d';g.fillRect(0,0,W,H);g.strokeStyle='#4aa3ff';g.lineWidth=3;g.strokeRect(6,6,W-12,H-12);
+ g.fillStyle='#9fd6ff';g.font='bold 26px Arial';g.fillText('TRADE BOARD',22,40);
+ g.fillStyle='#7f93b3';g.font='bold 13px Arial';g.fillText('BIAS',190,60);g.fillText('MAY TRADE',262,60);g.fillText('STATUS',378,60);
+ eng.forEach((m,i)=>{const y=86+i*28,blk=blockReason();g.fillStyle=BOTSPEC[i].col;g.font='bold 15px Arial';g.fillText(m.cfg.name.toUpperCase(),22,y);
+  const dot=(x,ok,txt)=>{g.fillStyle=ok?'#2ecc9a':'#ef5b6b';g.beginPath();g.arc(x,y-5,6,0,7);g.fill();g.fillStyle='#d0def2';g.font='14px Arial';g.fillText(txt,x+11,y)};
+  dot(190,!!m.ctx.dir,m.ctx.dir>0?'long':m.ctx.dir<0?'short':'none');dot(262,!blk,blk?blk.toLowerCase().slice(0,8):'yes');
+  const pl=m.pos?posPL(m):0;g.fillStyle=m.pos?(pl>=0?'#2ecc9a':'#ef5b6b'):'#fff';g.font='bold 14px Arial';g.fillText(m.pos?'IN TRADE '+money(pl):m.cool>0?'COOLDOWN':m.ctx.dir&&!blk?'HUNTING':'WAITING',378,y)});
+ g.fillStyle='#7f93b3';g.font='bold 13px Arial';g.fillText('OPEN '+nOpen()+' OF '+MAXOPEN+'   ·   LATEST EVENTS',22,208);g.fillStyle='#d0def2';g.font='13px Arial';
+ if(!reports.length)g.fillText('No trades to report yet.',22,228);
+ reports.slice(0,2).forEach((r,k)=>{let t=r.text;while(g.measureText(t).width>W-48&&t.length>10)t=t.slice(0,-2);if(t!==r.text)t=t.trim()+'…';g.fillText('• '+t,22,228+k*20)});
+ stratScr.tex.needsUpdate=true;
+}
+function deskHeader(g,W,m,tf,col){
+ g.fillStyle='#0f1b2d';g.fillRect(0,0,W,46);
+ g.textBaseline='middle';g.textAlign='left';g.font='bold 22px Arial';g.fillStyle=col;g.fillText(m.cfg.symbol+(m.cfg.style==='day'?' · DAY':' · SCALP'),12,16);
+ g.fillStyle='#fff';g.font='bold 20px Arial';g.textAlign='right';g.fillText(m.price.toFixed(m.cfg.dec),W-10,16);
+ g.textAlign='left';g.font='15px Arial';g.fillStyle='#b4c6e0';g.fillText(TF_LABEL[tf]+' · 4H '+arrow(m.ctx.b4)+'  1H '+arrow(m.ctx.b1)+'  · '+biasText(m),12,36);
+}
+function updateInfo(s){
+ const m=s.m;if(!m)return;const p=m.pos,st=m.stats,pl=posPL(m);
+ const l3='4H '+arrow(m.ctx.b4)+'   1H '+arrow(m.ctx.b1)+'   ·   '+biasText(m);
+ const l4=p?((p.dir>0?'BUY ':'SELL ')+p.entry.toFixed(m.cfg.dec)+'  SL '+p.sl.toFixed(m.cfg.dec)+'  TP '+p.tp.toFixed(m.cfg.dec)+'   '+money(pl)):'No open trade · watching for '+(m.cfg.style==='day'?'15M gaps / sweeps':'5M gaps / sweeps');
+ const l5='Trades '+st.n+' · W '+st.w+' L '+st.l+' BE '+st.be+' · net '+money(st.money);
+ const title=m.cfg.name.toUpperCase()+' · '+s.state,price=m.price?m.price.toFixed(m.cfg.dec):'–';
+ const k=[title,price,s.act,l3,l4,l5].join('|');if(s.info.last===k)return;s.info.last=k;
+ const g=s.info.c.getContext('2d');g.clearRect(0,0,768,300);
+ rr(g,6,6,756,288,26);g.fillStyle='rgba(15,27,45,.96)';g.fill();g.lineWidth=7;g.strokeStyle=s.color;g.stroke();
+ g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle=s.color;g.beginPath();g.arc(40,46,11,0,Math.PI*2);g.fill();
+ g.font='bold 28px Arial';g.fillText(m.cfg.symbol+(m.cfg.style==='day'?'  DAY':'  SCALP'),62,56);g.textAlign='right';g.fillStyle='#fff';g.fillText(price,732,56);g.textAlign='left';
+ g.fillStyle='#fff';g.font='bold 36px Arial';g.fillText(title,34,108);
+ g.fillStyle='#c4d4ea';g.font='25px Arial';g.fillText(s.act,34,148);
+ g.fillStyle=m.ctx.dir>0?'#2ecc9a':m.ctx.dir<0?'#ef5b6b':'#c4d4ea';g.font='bold 27px Arial';g.fillText(l3,34,190);
+ g.fillStyle=p?(pl>=0?'#2ecc9a':'#ef5b6b'):'#c4d4ea';g.font=(p?'bold ':'')+'27px Arial';g.fillText(l4,34,232);
+ g.fillStyle='#8fa6c8';g.font='22px Arial';g.fillText(l5,34,272);
+ s.info.tex.needsUpdate=true;
+}
+
+// ---------- Wall boards ----------
+function drawLive(){
+ const g=liveBoard.g,W=liveBoard.cw,H=liveBoard.ch,live=sessionKind==='live',acc=live?'#ff4b5c':'#6fe3e5',cap=capitalInUse();
+ g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#0f1b2d';g.fillRect(0,0,W,H);g.strokeStyle=acc;g.lineWidth=5;g.strokeRect(8,8,W-16,H-16);
+ const open=eng.filter(m=>m.pos),total=open.reduce((a,m)=>a+posPL(m),0);
+ const bal=deriv&&deriv.balance!=null&&+deriv.balance>=0?+deriv.balance:(sessionKind==='sim'||sessionKind==='paper'?cfg.capital+acct.realised:null);
+ g.fillStyle=acc;g.font='bold 34px Arial';g.fillText('LIVE DESK',30,60);
+ const pill=live?'LIVE · REAL MONEY':sessionKind==='demo'?'DEMO · VIRTUAL':sessionKind==='paper'?'PAPER · LIVE PRICES':'PAPER · SIMULATED';
+ rr(g,30,76,live?270:250,40,20);g.fillStyle=live?'#ff4b5c':sessionKind==='demo'?'#1f8f6a':'#3a4d6e';g.fill();g.fillStyle='#fff';g.font='bold 21px Arial';g.fillText(pill,46,104);
+ g.fillStyle='#9fb2cc';g.font='19px Arial';g.fillText(deriv&&deriv.loginid?'Account '+deriv.loginid:(cfg.acctId&&sessionKind!=='sim'&&sessionKind!=='paper'?'Account '+cfg.acctId:'No Deriv account linked'),30,146);
+ g.fillStyle='#7f93b3';g.font='bold 16px Arial';g.fillText(bal!=null?'BALANCE':'TRADING CAPITAL',30,186);g.fillText('EQUITY',30,246);
+ g.fillStyle='#fff';g.font='bold 38px Arial';g.fillText('$'+(bal!=null?bal:cap).toFixed(2),30,222);g.fillText('$'+((bal!=null?bal:cap)+total).toFixed(2),30,282);
+ g.fillStyle=total>=0?'#2ecc9a':'#ef5b6b';g.font='bold 20px Arial';g.fillText('open '+money(total),190,282);
+ g.fillStyle='#233450';g.fillRect(380,28,3,H-56);
+ g.fillStyle=acc;g.font='bold 28px Arial';g.fillText('OPEN POSITIONS',410,56);g.fillStyle='#9fb2cc';g.font='18px Arial';g.fillText(open.length+' of '+MAXOPEN+' bots in a trade',700,56);
+ g.fillStyle='#7f93b3';g.font='bold 15px Arial';[['BOT',410],['SIDE',590],['STAKE',665],['ENTRY',745],['STOP',860],['TARGET',965]].forEach(([t,x])=>g.fillText(t,x,90));g.textAlign='right';g.fillText('P / L',1150,90);g.textAlign='left';
+ eng.forEach((m,i)=>{const y=124+i*44,p=m.pos,d=m.cfg.dec;
+  g.fillStyle=BOTSPEC[i].col;g.beginPath();g.arc(418,y-7,7,0,7);g.fill();
+  g.fillStyle='#fff';g.font='bold 20px Arial';g.fillText(m.cfg.name,432,y);
+  if(!p){g.fillStyle='#7f93b3';g.font='19px Arial';g.fillText(blockReason()?blockReason().toLowerCase():m.ctx.dir?'hunting a setup':'waiting for bias',590,y);return}
+  g.fillStyle=p.dir>0?'#2ecc9a':'#ef5b6b';g.font='bold 20px Arial';g.fillText(p.dir>0?'BUY':'SELL',590,y);
+  g.fillStyle='#c4d4ea';g.font='19px Arial';g.fillText('$'+(p.stake||0).toFixed(2),665,y);g.fillText(p.entry.toFixed(d),745,y);
+  g.fillStyle='#ef5b6b';g.fillText(p.sl.toFixed(d),860,y);g.fillStyle='#2ecc9a';g.fillText(p.tp.toFixed(d),965,y);
+  const pl=posPL(m);g.textAlign='right';g.fillStyle=pl>=0?'#2ecc9a':'#ef5b6b';g.font='bold 22px Arial';g.fillText(money(pl),1150,y);g.textAlign='left'});
+ g.fillStyle='#233450';g.fillRect(1172,28,3,H-56);
+ g.fillStyle=acc;g.font='bold 28px Arial';g.fillText('STATUS',1200,56);
+ const r=blockReason();
+ const dot=(y,ok,t)=>{g.fillStyle=ok?'#2ecc9a':'#ef5b6b';g.beginPath();g.arc(1212,y-7,8,0,7);g.fill();g.fillStyle='#d0def2';g.font='19px Arial';g.fillText(t,1232,y)};
+ dot(94,sessionKind==='sim'||sessionKind==='paper'||!!(deriv&&deriv.ok),sessionKind==='sim'?'Simulated feed':deriv&&deriv.ok?'Deriv connected':'Not connected');dot(124,!r,r?'Bots '+r.toLowerCase():'Bots armed');dot(154,inWindow(),inWindow()?'Inside trading window':'Outside window');
+ const used=Math.max(0,-dayMoney());g.fillStyle='#7f93b3';g.font='bold 15px Arial';g.fillText('DAILY LOSS LIMIT',1200,200);
+ rr(g,1200,212,300,20,10);g.fillStyle='#233450';g.fill();if(used>0){rr(g,1200,212,Math.max(16,300*Math.min(1,used/cfg.dayLoss)),20,10);g.fillStyle=used/cfg.dayLoss>.7?'#ef5b6b':'#2ecc9a';g.fill()}
+ g.fillStyle='#d0def2';g.font='17px Arial';g.fillText('$'+used.toFixed(2)+' used of $'+cfg.dayLoss.toFixed(2),1200,256);
+ g.fillStyle='#7f93b3';g.font='bold 15px Arial';g.fillText('SCALP STOP CAP',1200,288);g.fillStyle='#fff';g.font='bold 17px Arial';g.fillText('Gold $'+capFor(0>=0&&cfg.bm[0]==='gold'?0:cfg.bm.indexOf('gold')>=0&&BOTSPEC[cfg.bm.indexOf('gold')].style==='scalp'?cfg.bm.indexOf('gold'):0).toFixed(1)+' · $9 after $100',1340,288);
+ liveBoard.tex.needsUpdate=true;
+}
+function drawBoards(){
+ const today=todayKey(),rows=acct.hist.filter(r=>r.day===today),shown=rows.slice(-8).reverse();
+ const net=rows.reduce((s,r)=>s+r.money,0),w=rows.filter(r=>r.win).length,l=rows.filter(r=>!r.win&&!r.be).length;
+ const reason=blockReason(),cap=capitalInUse();
+ const key=JSON.stringify([rows.length,net,acct.realised,acct.wins,acct.phase,reason,cap,sessionKind,deriv&&deriv.balance,today,eng.map(m=>m.pos?Math.round(posPL(m)*100):null)]);
+ if(!boardsDirty&&key===boardKey)return;boardsDirty=false;boardKey=key;
+ drawLive();
+ let g=boardL.g,W=boardL.cw,H=boardL.ch;
+ g.fillStyle='#0f1b2d';g.fillRect(0,0,W,H);g.strokeStyle='#2b8cff';g.lineWidth=4;g.strokeRect(6,6,W-12,H-12);
+ g.textBaseline='alphabetic';g.textAlign='left';g.fillStyle='#6fe3e5';g.font='bold 32px Arial';g.fillText('DAILY TRADE HISTORY',26,56);
+ g.fillStyle='#9fb2cc';g.font='20px Arial';g.fillText((sessionKind==='sim'?'Simulation session':new Date().toDateString())+' · '+sessionKind.toUpperCase(),26,86);
+ g.fillStyle='#7f93b3';g.font='bold 18px Arial';g.fillText('TIME',26,122);g.fillText('BOT',130,122);g.fillText('SIDE',380,122);g.fillText('RESULT',500,122);g.textAlign='right';g.fillText('P / L',742,122);g.textAlign='left';
+ if(!shown.length){g.fillStyle='#9fb2cc';g.font='24px Arial';g.fillText('No closed trades yet today',26,190)}
+ shown.forEach((r,i)=>{const y=156+i*34;g.font='21px Arial';g.fillStyle='#d0def2';g.fillText(new Date(r.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),26,y);g.fillText(r.name,130,y);
+  g.fillStyle=r.side==='BUY'?'#2ecc9a':'#ef5b6b';g.fillText(r.side,380,y);g.fillStyle='#d0def2';g.fillText(r.be?'BE':(r.win?'WIN':'LOSS'),500,y);
+  g.textAlign='right';g.fillStyle=r.money>=0?'#2ecc9a':'#ef5b6b';g.font='bold 22px Arial';g.fillText(money(r.money),742,y);g.textAlign='left'});
+ g.fillStyle='#16294a';g.fillRect(14,H-64,W-28,48);g.fillStyle='#fff';g.font='bold 22px Arial';
+ g.fillText(rows.length+' trades · '+w+' W · '+l+' L',28,H-32);g.textAlign='right';g.fillStyle=net>=0?'#2ecc9a':'#ef5b6b';g.fillText('Today '+money(net),W-28,H-32);g.textAlign='left';
+ boardL.tex.needsUpdate=true;
+ g=boardR.g;g.fillStyle='#0f1b2d';g.fillRect(0,0,W,H);g.strokeStyle='#2b8cff';g.lineWidth=4;g.strokeRect(6,6,W-12,H-12);
+ g.fillStyle='#ffb02e';g.font='bold 32px Arial';g.fillText('CAPITAL AND ACCOUNT',26,56);
+ const modeTxt=sessionKind==='live'?'DERIV LIVE · REAL MONEY':sessionKind==='demo'?'DERIV DEMO':sessionKind==='paper'?'PAPER · LIVE PRICES':'PAPER · SIMULATED PRICES';
+ g.fillStyle=sessionKind==='live'?'#ef5b6b':'#9fb2cc';g.font='bold 22px Arial';g.fillText(modeTxt,26,88);
+ g.fillStyle='#7f93b3';g.font='bold 18px Arial';g.fillText(acct.phase==='main'?'TRADING WITH MAIN CAPITAL':'TRADING WITH PROFIT POOL ONLY',26,128);
+ g.fillStyle='#fff';g.font='bold 56px Arial';g.fillText('$'+cap.toFixed(2),26,190);
+ g.fillStyle='#9fb2cc';g.font='20px Arial';g.fillText(acct.phase==='main'?'Main capital in use':'Main capital $'+cfg.capital.toFixed(2)+' kept aside',26,220);
+ g.fillStyle='#7f93b3';g.font='bold 18px Arial';g.fillText('WINS TOWARD PROFIT POOL',26,262);
+ for(let i=0;i<4;i++){g.beginPath();g.arc(40+i*44,292,15,0,Math.PI*2);g.fillStyle=acct.wins>i||acct.phase==='profit'?'#2ecc9a':'#233450';g.fill()}
+ g.fillStyle='#d0def2';g.font='22px Arial';g.fillText('Net realised '+money(acct.realised),26,346);
+ g.fillText('Today '+money(net)+' · limit −$'+cfg.dayLoss.toFixed(2),26,378);
+ if(deriv&&deriv.balance!=null)g.fillText('Deriv balance '+deriv.balance+' '+deriv.currency,26,410);
+ g.fillStyle=reason?'#ef5b6b':'#2ecc9a';g.font='bold 24px Arial';
+ g.fillText(reason?('Bots: '+reason):'Bots: trading',26,448);
+ g.fillStyle='#9fb2cc';g.font='20px Arial';g.fillText(cfg.winOn&&sessionKind!=='sim'?'Window '+cfg.winStart+' – '+cfg.winEnd:'Window off',26,476);
+ boardR.tex.needsUpdate=true;
+}
+
+// ---------- Walking, sitting and break state machine ----------
+const SPEED=1.7,TF_HINT={240:'direction',60:'structure',15:'gaps and levels',5:'gaps and entry timing',1:'entry timing'};
+const tfCycle=s=>s.m.cfg.style==='day'?[240,60,15,5]:[240,60,5,1];
+let lastChat=0,chatQ=[];
+function startPath(s,pts,mode){s.path=pts;s.pi=1;s.mode=mode;if(mode==='toScan'||mode==='toRefresh')s.route=pts}
+function retPath(s){const n=Math.min(s.pi,s.route.length-1);return[s.bot.position.clone().setY(0)].concat(s.route.slice(0,n).reverse())}
+function follow(s,dt){
+ const b=s.bot,t=s.path[s.pi],dx=t.x-b.position.x,dz=t.z-b.position.z,d=Math.hypot(dx,dz),step=Math.min(d,SPEED*dt);
+ if(d>1e-5){b.position.x+=dx/d*step;b.position.z+=dz/d*step;s.yaw=Math.atan2(dx,dz)}
+ s.moved=step;
+ if(d<=step+1e-4){s.pi++;if(s.pi>=s.path.length)return true}
+ return false;
+}
+function logScan(s){const m=s.m;addLog(m.cfg.name+' bot scan done · 4H '+arrow(m.ctx.b4)+' 1H '+arrow(m.ctx.b1)+' · '+biasText(m)+' · '+m.ctx.levels.length+' levels marked','info')}
+function updateBot(s,dt){
+ const m=s.m,now=performance.now();s.moved=0;s.yaw=Math.PI;
+ const off=!m.pos&&blockReason();
+ if((m.pos||off)&&(s.mode==='toScan'||s.mode==='scan'||s.mode==='toRefresh'||s.mode==='drink')){startPath(s,retPath(s),'toDesk')}
+ if(m.pos||off){s.leaving=false;s.pendingTrip=null}
+ if(s.mode==='desk'){
+  const cyc=tfCycle(s);s.tfT+=dt;if(!m.pos&&s.tfT>4){s.tfT=0;s.tfIdx=(s.tfIdx+1)%cyc.length;dirty=true}
+  const tf=m.pos?(m.cfg.style==='day'?15:5):cyc[s.tfIdx%cyc.length];if(tf!==s.tf){s.tf=tf;dirty=true}
+  if(m.pos){s.state='IN TRADE';s.act='Managing '+m.pos.setup}
+  else if(off){s.state=off;s.act=off==='OFF HOURS'?'Window '+cfg.winStart+'–'+cfg.winEnd+' · resting':off==='DAILY LIMIT'?'Daily loss limit reached · resting':off==='NO CAPITAL'?'Profit pool empty · main capital safe':off==='DISCONNECTED'?'Not connected to Deriv':'Open Setup to start'}
+  else{s.state='AT DESK';s.act='Reading '+TF_LABEL[s.tf]+' chart · '+TF_HINT[s.tf];
+   if(!s.leaving){s.timer-=dt;if(s.timer<=0||s.pendingTrip)s.leaving=true}}
+  s.sit=Math.max(0,Math.min(1,s.sit+(s.leaving?-1:1)*dt*1.8));
+  if(s.leaving&&s.sit<=.02&&!m.pos&&!off){
+   const trip=s.pendingTrip||(now-s.lastRef>110000?'refresh':'scan');
+   s.leaving=false;s.pendingTrip=null;
+   if(trip==='refresh'){s.lastRef=now;startPath(s,s.ref,'toRefresh')}else startPath(s,s.out,'toScan');
+  }
+  const e=s.sit*s.sit*(3-2*s.sit);s.bot.position.x=s.home.x;s.bot.position.z=s.home.z+SEAT_DZ*e;
+ }else if(s.mode==='toScan'){s.state='SCANNING';s.act='Walking to the scanner · '+m.cfg.symbol;if(follow(s,dt)){s.mode='scan';s.timer=7}}
+ else if(s.mode==='scan'){s.state='ANALYSING';s.act='Reading 4H/1H · marking highs, lows, S/R';s.timer-=dt;if(s.timer<=0){logScan(s);startPath(s,s.route.slice().reverse(),'toDesk')}}
+ else if(s.mode==='toRefresh'){s.state='BREAK';s.act='Free time · heading for refreshments';if(follow(s,dt)){s.mode='drink';s.timer=16}}
+ else if(s.mode==='drink'){s.state='ON BREAK';s.act='Coffee break · talking strategy with my pair';s.timer-=dt;if(s.timer<=0)startPath(s,s.route.slice().reverse(),'toDesk')}
+ else if(s.mode==='toDesk'){s.state='RETURNING';s.act=m.pos?'Trade signal · back to desk':'Back to desk';if(follow(s,dt)){s.mode='desk';s.timer=8+s.i*2;s.sit=0}}
+ const b=s.bot,moved=s.moved;
+ s.drink+=((s.mode==='drink'?1:0)-s.drink)*Math.min(1,dt*5);
+ s.ph+=moved*3.9;s.amp+=((moved>.0015?1:0)-s.amp)*Math.min(1,dt*8);
+ pose(b,s.ph,s.amp,s.mode==='desk'?s.sit:0,s.drink,now);
+ const d=(((s.yaw-b.rotation.y+Math.PI)%(2*Math.PI))+2*Math.PI)%(2*Math.PI)-Math.PI;b.rotation.y+=d*Math.min(1,dt*7);
+}
+// pairs: scalpers 0+1, day traders 2+3. A pair takes a break together and chats only with each other.
+function breakTick(now){
+ const free=s=>s.mode==='desk'&&!s.m.pos&&!s.leaving&&!blockReason()&&s.sit>.95;
+ for(const [x,y] of [[0,1],[2,3]]){
+  const a=stations[x],b=stations[y];
+  if(free(a)&&free(b)&&now-a.lastRef>80000&&now-b.lastRef>80000){a.pendingTrip=b.pendingTrip='refresh'}
+  if(a.mode==='drink'&&b.mode==='drink'&&now-lastChat>20000&&!chatQ.length)startChat(x===0?0:1);
+ }
+}
+
+// ---------- HUD: bot tabs, chart, stats, folding ----------
+let curM=0,curTF=5,labelsOn=true,clearOn=false;
+const chartEl=$('chart'),cg=chartEl.getContext('2d');let cW=0,cH=0;
+const tabsEl=$('botTabs');
+function buildTabs(){
+ tabsEl.innerHTML='';
+ eng.forEach((m,i)=>{const b=document.createElement('button');b.dataset.m=i;b.textContent=m.cfg.name;b.style.borderBottom='3px solid '+BOTSPEC[i].col;b.className=i===curM?'on':'';
+  b.onclick=()=>{curM=i;[...tabsEl.children].forEach(x=>x.classList.toggle('on',x===b));drawHud()};tabsEl.appendChild(b)});
+}
+function sizeChart(){const dpr=Math.min(devicePixelRatio||1,2),w=chartEl.clientWidth,h=chartEl.clientHeight;if(!w||!h)return;chartEl.width=Math.round(w*dpr);chartEl.height=Math.round(h*dpr);cg.setTransform(dpr,0,0,dpr,0,0);cW=w;cH=h}
+function chartVisible(){return !$('chartPanel').classList.contains('folded')&&!$('bottom').hidden&&$('bottomBody').style.display!=='none'}
+function drawHud(){if(cW&&chartVisible()&&eng[curM])drawChart(cg,cW,cH,eng[curM],curTF,{fs:10,top:16})}
+document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{curTF=+b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(x=>x.classList.toggle('on',x===b));drawHud()});
+function updateStats(){
+ const capTxt=acct.phase==='main'?'Main capital $'+cfg.capital.toFixed(2):'Profit pool $'+capitalInUse().toFixed(2);
+ statsEl.textContent=capTxt+' · wins '+Math.min(acct.wins,4)+'/4 · today '+money(dayMoney())+' · open '+nOpen()+'/'+MAXOPEN+'   |   '+eng.map(m=>m.cfg.name+': '+m.stats.n+'t '+m.stats.w+'W '+m.stats.l+'L '+money(m.stats.money)).join('  ·  ');
+}
+function updateMode(){
+ $('modePill').classList.toggle('live',sessionKind==='live');
+ const r=blockReason();
+ $('modeMain').textContent=sessionKind==='live'?'● LIVE · REAL MONEY':sessionKind==='demo'?'● DERIV DEMO':sessionKind==='paper'?'● PAPER · LIVE PRICES':'● PAPER · SIMULATED';
+ const stale=sessionKind!=='sim'&&lastTickAt&&Date.now()-lastTickAt>150000;
+ $('modeSub').textContent=(stale?'No price updates · market may be closed · ':'')+(r?'Bots: '+r.toLowerCase():'Bots: trading')+' · tap for setup';
+ $('closeAll').hidden=!(sessionKind==='demo'||sessionKind==='live');
+ $('capInfo').textContent='Stop caps (scalpers): '+eng.map((m,i)=>BOTSPEC[i].style==='scalp'?m.cfg.name+' '+m.cap:'').filter(Boolean).join(' · ')+' · day traders: '+eng.map((m,i)=>BOTSPEC[i].style==='day'?m.cfg.name+' '+m.cap:'').filter(Boolean).join(' · ')+(acct.realised>=CAP_BOOST_AT?' · scalp caps raised ×1.5 after $100 profit':'');
+}
+function fold(panelId,btnId){const p=$(panelId),b=$(btnId);b.onclick=()=>{p.classList.toggle('folded');b.textContent=p.classList.contains('folded')?'▸':'▾';sizeChart();drawHud()}}
+fold('chartPanel','foldChart');fold('actPanel','foldAct');fold('ctlPanel','foldCtl');
+$('dockBtn').onclick=()=>{const hide=$('bottomBody').style.display!=='none';$('bottomBody').style.display=hide?'none':'grid';$('dockBtn').textContent=hide?'▴ Show panels':'▾ Fold panels';sizeChart();drawHud();fitView()};
+$('clearView').onclick=()=>{clearOn=!clearOn;$('hud').classList.toggle('clear',clearOn);$('clearView').style.background=clearOn?'#2b8cff':'';sizeChart();drawHud();fitView()};
+$('labelsBtn').onclick=()=>{labelsOn=!labelsOn;stations.forEach(s=>s.info.sprite.visible=labelsOn);$('labelsBtn').style.opacity=labelsOn?1:.55};
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause';addLog(paused?'Bots paused by operator.':'Bots resumed.','info')};
+$('speed').onclick=e=>{if(sessionKind!=='sim'){addLog('Speed only applies to the simulated feed.','info');return}speed=SPEEDS[(SPEEDS.indexOf(speed)+1)%SPEEDS.length];e.target.textContent='Speed '+speed+'×'};
+$('resetLog').onclick=()=>{logRows.length=0;logEl.textContent='Activity log cleared.'};
+$('closeAll').onclick=async()=>{for(const m of eng)if(m.pos&&m.pos.broker){addLog('Closing '+m.cfg.name+' contract…','info');await sellOne(m)}};
+
+// ---------- Setup sheet and Deriv session ----------
+const F=$;
+['fBm0','fBm1','fBm2','fBm3'].forEach(id=>{F(id).innerHTML=Object.values(MK).map(k=>'<option value="'+k.key+'">'+k.name+'</option>').join('')});
+function fillForm(){
+ F('fFeed').value=cfg.feed;F('fAcct').value=cfg.account;F('fApi').value=cfg.api;F('fApp').value=cfg.appId;F('fAid').value=cfg.acctId;
+ F('fSymG').value=cfg.symG;F('fSymN').value=cfg.symN;F('fSymB').value=cfg.symB;
+ cfg.bm.forEach((k,i)=>F('fBm'+i).value=k);
+ F('fCap').value=cfg.capital;F('fRisk').value=cfg.riskPct;F('fMulG').value=cfg.mulG;F('fMulN').value=cfg.mulN;F('fMulB').value=cfg.mulB;F('fMin').value=cfg.minStake;F('fMax').value=cfg.maxStake;F('fDay').value=cfg.dayLoss;
+ F('fWin').checked=cfg.winOn;F('fWs').value=cfg.winStart;F('fWe').value=cfg.winEnd;syncLiveBox();
+}
+function readForm(){
+ const num=(id,d)=>{const v=parseFloat(F(id).value);return v>0?v:d};
+ cfg.feed=F('fFeed').value;cfg.account=F('fAcct').value;cfg.api=F('fApi').value;cfg.appId=F('fApp').value.trim();cfg.acctId=F('fAid').value.trim();
+ cfg.symG=F('fSymG').value.trim()||DEF.symG;cfg.symN=F('fSymN').value.trim()||DEF.symN;cfg.symB=F('fSymB').value.trim()||DEF.symB;
+ cfg.bm=[0,1,2,3].map(i=>MK[F('fBm'+i).value]?F('fBm'+i).value:DEF.bm[i]);
+ cfg.capital=num('fCap',DEF.capital);cfg.riskPct=num('fRisk',DEF.riskPct);cfg.mulG=num('fMulG',DEF.mulG);cfg.mulN=num('fMulN',DEF.mulN);cfg.mulB=num('fMulB',DEF.mulB);cfg.minStake=num('fMin',DEF.minStake);cfg.maxStake=num('fMax',DEF.maxStake);cfg.dayLoss=num('fDay',DEF.dayLoss);
+ cfg.winOn=F('fWin').checked;cfg.winStart=F('fWs').value||DEF.winStart;cfg.winEnd=F('fWe').value||DEF.winEnd;
+ token=F('fTok').value.trim()||token;
+ store.set('fvg2.cfg',cfg);   // the token is never saved
+}
+function syncLiveBox(){$('liveBox').classList.toggle('on',F('fAcct').value==='live');if(F('fAcct').value!=='paper'&&F('fFeed').value==='sim')F('fFeed').value='deriv'}
+F('fAcct').onchange=syncLiveBox;
+function setStatus(t,err){const s=$('setStatus');s.textContent=t;s.className=err?'err':''}
+function openSheet(){fillForm();$('setup').hidden=false;$('bottom').hidden=true}
+function closeSheet(){$('setup').hidden=true;$('bottom').hidden=false;sizeChart();drawHud();fitView()}
+$('openSetup').onclick=openSheet;$('setupClose').onclick=closeSheet;
+$('modePill').onclick=openSheet;$('modePill').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')openSheet()};
+const subs=[];
+function teardown(){Deriv.close();deriv=null;lastTickAt=0;subs.length=0}
+function goSim(msg){
+ teardown();sessionKind='sim';armed=true;loadAcct();useSim();buildTabs();speed=1;$('speed').textContent='Speed 1×';
+ if(msg)addLog(msg,'info');updateMode();boardsDirty=true;dirty=true;
+}
+async function startSession(){
+ readForm();
+ if(cfg.account!=='paper')cfg.feed='deriv';
+ if(cfg.feed==='sim'){goSim('Switched to simulated feed · paper trading only.');setStatus('Running on the simulated feed.');closeSheet();return}
+ if(cfg.account==='live'&&!(F('fAck').checked&&F('fLive').value.trim()==='LIVE')){setStatus('Tick the box and type LIVE to allow real-money trading.',true);return}
+ const needTrade=cfg.account!=='paper';
+ if(needTrade&&!token){setStatus('Paste a Deriv API token with trade scope for the '+cfg.account+' account.',true);return}
+ if(cfg.api==='new'&&needTrade&&!cfg.appId){setStatus('The new Deriv API needs your App ID. The account ID can stay empty.',true);return}
+ // an MT5 login number or a pasted App ID is not an Options account ID: ignore it and look the account up
+ if(cfg.api==='new'&&(/^\d+$/.test(cfg.acctId)||cfg.acctId===cfg.appId)){cfg.acctId='';F('fAid').value='';store.set('fvg2.cfg',cfg)}
+ $('startBtn').disabled=true;setStatus('Connecting to Deriv…');
+ try{
+  teardown();
+  await Deriv.connect({api:cfg.api,appId:cfg.appId,acctId:cfg.acctId,token,needTrade,want:cfg.account==='live'?'real':'demo'});
+  deriv={ok:false,currency:'USD',balance:null,virtual:true};
+  if(needTrade){
+   if(cfg.api==='legacy'){
+    const a=(await Deriv.trade.send({authorize:token})).authorize;
+    deriv.virtual=!!a.is_virtual;deriv.currency=a.currency||'USD';deriv.balance=a.balance;deriv.loginid=a.loginid;
+    if(cfg.account==='demo'&&!deriv.virtual)throw new Error('That token belongs to a real-money account ('+a.loginid+'). Use a demo account token for demo mode.');
+    if(cfg.account==='live'&&deriv.virtual)throw new Error('That token belongs to a demo account ('+a.loginid+'). Use a real account token for live mode.');
+   }else{
+    deriv.loginid=Deriv.acctId;deriv.virtual=cfg.account==='demo';
+    try{const b=await Deriv.trade.send({balance:1});const bb=b.balance||{};deriv.balance=bb.balance;deriv.currency=bb.currency||'USD'}catch(_){}
+   }
+  }
+  sessionKind=cfg.account==='live'?'live':cfg.account==='demo'?'demo':'paper';
+  loadAcct();
+  for(let i=0;i<NB;i++)eng[i]=hook(Engine.createLive(botCfg(i)));
+  buildTabs();
+  setStatus('Loading 4H, 1H, 15M, 5M and 1M candles…');
+  const bySym={};eng.forEach(m=>{(bySym[m.cfg.dsym]=bySym[m.cfg.dsym]||[]).push(m)});
+  for(const [sym,bots] of Object.entries(bySym))subs.push(await loadSymbol(sym,bots));
+  deriv.ok=true;armed=true;lastTickAt=Date.now();rebind();
+  addLog('Connected to Deriv ('+Deriv.mode+' API)'+(deriv.loginid?' · '+deriv.loginid:'')+' · '+(sessionKind==='live'?'LIVE REAL MONEY':sessionKind==='demo'?'demo account':'paper on live prices')+' · bots armed.',sessionKind==='live'?'loss':'info');
+  setStatus('Connected. Bots are armed.');closeSheet();
+ }catch(e){
+  const msg=(e&&e.message)||'Could not connect';
+  teardown();sessionKind='sim';armed=true;loadAcct();useSim();buildTabs();setStatus(msg,true);addLog('Deriv: '+msg,'loss');
+ }
+ $('startBtn').disabled=false;updateMode();boardsDirty=true;dirty=true;
+}
+$('startBtn').onclick=startSession;
+$('stopBtn').onclick=()=>{const open=eng.some(m=>m.pos&&m.pos.broker);if(open){setStatus('Close open trades first (Close all trades), then stop.',true);return}goSim('Disconnected · back to the simulated feed.');setStatus('Back on the simulated feed.');closeSheet()};
+$('resetBtn').onclick=()=>{acct={realised:0,wins:0,phase:'main',hist:[]};saveAcct();boardsDirty=true;addLog('Capital and history reset for '+sessionKind.toUpperCase()+' mode.','info');setStatus('History and capital reset.')};
+
+// ---------- Talking: pair-only bot chat, ask a bot by voice or typing ----------
+
+const nm=i=>eng[i].cfg.name,botName=i=>nm(i).toUpperCase();
+const ovl=$('overlays'),bub=[],micWrap=[],bubUntil=[0,0,0,0],tmpV=new THREE.Vector3();
+for(let i=0;i<NB;i++){
+ const w=document.createElement('div');w.className='micWrap';w.id='micWrap'+i;
+ w.innerHTML='<button id="mic'+i+'" aria-label="Speak to bot '+(i+1)+'" title="Speak">🎤</button><button id="kb'+i+'" aria-label="Type to bot '+(i+1)+'" title="Type">⌨</button>';
+ ovl.appendChild(w);micWrap.push(w);
+ const b=document.createElement('div');b.className='bubble';b.id='bub'+i;ovl.appendChild(b);bub.push(b);
+}
+let voiceOn=true,chatN=0,nextRadio=performance.now()+45000;
+function say(i,text){bub[i].innerHTML='<b>'+esc(botName(i))+' BOT</b>'+esc(text);bubUntil[i]=performance.now()+2800+text.length*55}
+let _bv=null;
+function britFemale(){
+ if(_bv)return _bv;let vs=[];try{vs=speechSynthesis.getVoices()||[]}catch(_){}
+ const gb=vs.filter(v=>/^en[-_]GB/i.test(v.lang)&&!/\bmale\b/i.test(v.name)&&!/daniel|oliver|arthur|george|ryan|thomas|rishi/i.test(v.name));
+ const pref=/female|serena|kate|martha|hazel|libby|sonia|fiona|stephanie|amy|emma|susan|moira|samantha|google uk/i;
+ _bv=gb.find(v=>/google uk english female/i.test(v.name))||gb.find(v=>pref.test(v.name))||gb[0]||null;return _bv;
+}
+try{speechSynthesis.onvoiceschanged=()=>{_bv=null}}catch(_){}
+function speak(i,text){
+ if(!voiceOn||!('speechSynthesis' in window))return;
+ try{const u=new SpeechSynthesisUtterance(text);u.pitch=[.8,1.1,.95,1.05,1][i]||1;u.rate=1.03;
+  if(eng[i].cfg.key==='btc'){const v=britFemale();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.pitch=1.1}
+  u.onstart=()=>{try{Amb.duck(true)}catch(_){}};u.onend=u.onerror=()=>{try{Amb.duck(false)}catch(_){}};speechSynthesis.speak(u)}catch(_){}
+}
+function reply(i,text,spoken){say(i,text);addLog(nm(i)+' bot: '+text,'bot');if(spoken)speak(i,text)}
+function ask(i,text){
+ text=String(text).trim();if(!text)return;
+ try{speechSynthesis.cancel()}catch(e){}
+ addLog('You → '+nm(i)+' bot: '+text,'you');
+ const r=Brain.answer(text,snap(i),allSnaps());
+ if(r.news){lastNews={text:r.news.headline,read:r.news.read,at:Date.now()};drawTech(true)}
+ reply(i,r.text,true);
+ // cross-market questions can only go to this bot's pair partner
+ if(r.ask&&Math.floor(r.ask.to/2)===Math.floor(i/2)&&r.ask.to!==i){setTimeout(()=>{const o=Brain.answer(r.ask.q,snap(r.ask.to),allSnaps());reply(r.ask.to,o.text,true)},2000+r.text.length*45)}
+ nextRadio=performance.now()+60000;
+}
+function startChat(pair){
+ const lines=Brain.chat(chatN++,allSnaps());let at=performance.now()+400;
+ lines.forEach(l=>{if(Math.floor(l.who/2)!==pair||l.who>=NB)return;chatQ.push({at,i:l.who,text:l.text});at+=1200+l.text.length*45});
+ lastChat=at;nextRadio=at+70000+Math.random()*40000;
+}
+function pumpChat(now){
+ while(chatQ.length&&chatQ[0].at<=now){const c=chatQ.shift();say(c.i,c.text);addLog('💬 '+nm(c.i)+' bot: '+c.text,'chat')}
+}
+let askFor=0,rec=null;
+function openAsk(i,note){askFor=i;$('askTitle').textContent='Ask the '+nm(i)+' bot';$('askNote').textContent=note||'Trading and trade news only (plus a hello). Paste a headline after "news:" to have it read.';$('askBox').hidden=false;$('askIn').focus()}
+function closeAsk(){$('askBox').hidden=true;$('askIn').value=''}
+$('askGo').onclick=()=>{const v=$('askIn').value;if(v.trim()){ask(askFor,v);$('askIn').value=''}};
+$('askIn').onkeydown=e=>{if(e.key==='Enter')$('askGo').click();if(e.key==='Escape')closeAsk()};
+$('askX').onclick=closeAsk;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let dict=null,dictFor=0,dictBuf='';
+try{if(window.claude&&window.claude.use)window.claude.use('dictation').then(d=>{
+ if(!d)return;dict=d;
+ d.onFinal(e=>{dictBuf+=e.text});
+ d.onState(e=>{const b=$('mic'+dictFor);if(!b)return;
+  if(e.state==='idle'){b.classList.remove('hot');
+   const t=dictBuf.trim();dictBuf='';
+   if(t)setTimeout(()=>ask(dictFor,t),250);
+   else if(e.reason==='not_granted')openAsk(dictFor,'Microphone permission was declined. Use the artifact Permissions menu to allow dictation, or type your question.');
+   else if(e.reason==='unavailable'||e.reason==='upstream_error'||e.reason==='rate_limited')openAsk(dictFor,'Voice is not available right now. Type your question.');
+  }else b.classList.add('hot')});
+}).catch(()=>{})}catch(_){}
+function listen(i){
+ if(dict){
+  if(dict.active()){dict.stop().catch(()=>{});return}
+  dictFor=i;dictBuf='';addLog('Listening to '+nm(i)+' bot… speak now, tap the mic again when done.','info');
+  dict.start().catch(err=>{const c=err&&err.code;if(c==='stopped'||c==='dismissed')return;openAsk(i,c==='not_granted'?'Microphone permission was declined. Allow dictation in the artifact Permissions menu, or type your question.':'Voice did not start. Type your question.')});
+  return;
+ }
+ if(rec){try{rec.stop()}catch(e){}return}
+ if(!SR){openAsk(i,'Voice input is not available in this browser. Type your question.');return}
+ const btn=$('mic'+i);
+ try{
+  rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.maxAlternatives=1;
+  btn.classList.add('hot');addLog('Listening to '+nm(i)+' bot…','info');
+  rec.onresult=e=>{ask(i,e.results[0][0].transcript)};
+  rec.onerror=e=>{const blocked=e.error==='not-allowed'||e.error==='service-not-allowed';openAsk(i,blocked?'The microphone is blocked here. Allow it in the browser, or type your question.':'I could not hear that. Type your question or try again.')};
+  rec.onend=()=>{btn.classList.remove('hot');rec=null};
+  rec.start();
+ }catch(e){btn.classList.remove('hot');rec=null;openAsk(i,'Could not start the microphone. Type your question.')}
+}
+for(let i=0;i<NB;i++){$('kb'+i).onclick=()=>openAsk(i);$('mic'+i).onclick=()=>listen(i)}
+$('reportBtn').onclick=()=>{report(summaryText(),-1)};
+$('voice').onclick=e=>{voiceOn=!voiceOn;e.target.textContent=voiceOn?'🔊 Voice on':'🔇 Voice off';if(!voiceOn){try{speechSynthesis.cancel()}catch(_){}}};
+
+// ---------- Ambient music (synthesised, no files) ----------
+const Amb=(()=>{
+ let ctx=null,master=null,on=true,started=false,timer=null,step=0;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ const hz=m=>440*Math.pow(2,(m-69)/12);
+ const CH=[[50,57,62,66],[47,54,59,62],[43,50,55,59],[45,52,57,61]];
+ function tone(f,t,dur,type,vol,dest,att,rel){
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.setValueAtTime(vol,t+Math.max(att,dur-rel));g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+.05);
+ }
+ function bell(f,t,vol){const g=ctx.createGain();g.gain.value=1;g.connect(master);
+  [1,2.01,3.02].forEach((k,j)=>{const o=ctx.createOscillator(),e=ctx.createGain();o.type='sine';o.frequency.value=f*k;
+   e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(vol/(j+1),t+.02);e.gain.exponentialRampToValueAtTime(.0001,t+3.2-j*.6);
+   o.connect(e);e.connect(g);o.start(t);o.stop(t+3.3)})}
+ function boot(){const t=ctx.currentTime+.05,lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(300,t);lp.frequency.exponentialRampToValueAtTime(3200,t+3.2);lp.connect(master);
+  [38,45,50,57,62,66].forEach((m,i)=>tone(hz(m),t+i*.35,5.2-i*.2,'sawtooth',.05,lp,1.6,2.2));
+  [74,78,81,86].forEach((m,i)=>bell(hz(m),t+2.2+i*.28,.05));}
+ function bar(){const t=ctx.currentTime+.1,ch=CH[step%CH.length],len=8,lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.connect(master);
+  ch.forEach((m,i)=>{tone(hz(m),t,len+1.5,'triangle',.05,lp,2.5,3);tone(hz(m)*1.004,t,len+1.5,'sine',.035,lp,2.5,3)});
+  tone(hz(ch[0]-12),t,len+1,'sine',.07,master,2,3);
+  const n=[0,2,3,1];[0,1,2].forEach(k=>{if(Math.random()<.65)bell(hz(ch[n[(k+step)%4]]+24),t+1.2+k*2.4+Math.random()*.8,.035)});
+  step++;timer=setTimeout(bar,len*1000-300)}
+ function start(){
+  if(!AC||started)return;started=true;
+  try{ctx=new AC();master=ctx.createGain();master.gain.value=on?.55:0;
+   const cmp=ctx.createDynamicsCompressor();master.connect(cmp);cmp.connect(ctx.destination);
+   if(ctx.state==='suspended')ctx.resume();boot();timer=setTimeout(bar,3800)}catch(e){started=false}
+ }
+ return{
+  start,toggle(){on=!on;if(!started&&on)start();if(master)master.gain.setTargetAtTime(on?.55:0,ctx.currentTime,.4);if(ctx&&on&&ctx.state==='suspended')ctx.resume();return on},
+  duck(d){if(master&&on)master.gain.setTargetAtTime(d?.2:.55,ctx.currentTime,.3)},
+  get on(){return on},get running(){return started}
+ }
+})();
+['pointerdown','keydown','touchstart'].forEach(ev=>window.addEventListener(ev,()=>Amb.start(),{once:true,passive:true}));
+$('music').onclick=e=>{const on=Amb.toggle();e.target.textContent=on?'🎵 Music on':'🔇 Music off'};
+
+// ---------- Overlays glued to the bots ----------
+function place(el,obj,yOff,margin){obj.getWorldPosition(tmpV);tmpV.y+=yOff;tmpV.project(camera);const ok=tmpV.z<1&&tmpV.z>-1&&Math.abs(tmpV.x)<1.2&&Math.abs(tmpV.y)<1.2;el.style.visibility=ok?'visible':'hidden';if(ok){el.style.left=Math.max(margin,Math.min(innerWidth-margin,(tmpV.x*.5+.5)*innerWidth))+'px';el.style.top=((-tmpV.y*.5+.5)*innerHeight)+'px'}}
+function updateOverlays(now){
+ try{applyCaps()}catch(_){}
+ const sheet=!$('setup').hidden;
+ for(let i=0;i<NB;i++){const bot=stations[i].bot;
+  micWrap[i].style.display=sheet?'none':'';place(micWrap[i],stations[i].desk.userData.mic,0,42);
+  bub[i].classList.toggle('show',now<bubUntil[i]&&!sheet);place(bub[i],bot,3.6,130)}
+}
+
+// ---------- Camera: orbit, auto-rotate, full screen ----------
+const target=new THREE.Vector3(0,1.4,-1),orbit={theta:.55,phi:1.08,radius:20,down:false,x:0,y:0,auto:false};
+const homeRadius=()=>{const a=innerWidth/innerHeight;return a>=1.3?20:Math.min(40,20*1.3/a*.6)};
+orbit.radius=homeRadius();
+function fitView(){const w=innerWidth,h=innerHeight,b=$('bottom'),hud=(b.hidden||clearOn||$('bottomBody').style.display==='none')?0:b.offsetHeight;camera.aspect=w/h;camera.setViewOffset(w,h,0,Math.round(hud*.5),w,h);camera.updateProjectionMatrix()}
+function applyCamera(){orbit.radius=Math.max(9,Math.min(44,orbit.radius));orbit.phi=Math.max(.3,Math.min(1.42,orbit.phi));camera.position.set(target.x+orbit.radius*Math.sin(orbit.phi)*Math.sin(orbit.theta),target.y+orbit.radius*Math.cos(orbit.phi),target.z+orbit.radius*Math.sin(orbit.phi)*Math.cos(orbit.theta));camera.lookAt(target)}
+applyCamera();
+const canvas=renderer.domElement;canvas.style.touchAction='none';canvas.style.pointerEvents='auto';
+let activePointer=null;
+function beginDrag(x,y,id=null){orbit.down=true;orbit.x=x;orbit.y=y;activePointer=id}
+function moveDrag(x,y){if(!orbit.down)return;const dx=x-orbit.x,dy=y-orbit.y;orbit.x=x;orbit.y=y;orbit.theta-=dx*.009;orbit.phi-=dy*.008;applyCamera()}
+function endDrag(){orbit.down=false;activePointer=null}
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.isPrimary===false)return;beginDrag(e.clientX,e.clientY,e.pointerId);try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(activePointer===e.pointerId)moveDrag(e.clientX,e.clientY)});
+canvas.addEventListener('pointerup',e=>{if(activePointer===e.pointerId)endDrag()});
+canvas.addEventListener('pointercancel',endDrag);canvas.addEventListener('lostpointercapture',endDrag);
+let pinch0=0,pinchR=0;
+canvas.addEventListener('touchstart',e=>{if(e.touches.length===1)beginDrag(e.touches[0].clientX,e.touches[0].clientY,'touch');else if(e.touches.length===2){endDrag();pinch0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pinchR=orbit.radius}},{passive:false});
+canvas.addEventListener('touchmove',e=>{e.preventDefault();if(e.touches.length===1&&activePointer==='touch')moveDrag(e.touches[0].clientX,e.touches[0].clientY);else if(e.touches.length===2&&pinch0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);orbit.radius=pinchR*pinch0/Math.max(10,d);applyCamera()}},{passive:false});
+canvas.addEventListener('touchend',e=>{if(e.touches.length===0)endDrag();if(e.touches.length<2)pinch0=0},{passive:false});
+canvas.addEventListener('touchcancel',endDrag,{passive:false});
+canvas.addEventListener('mousedown',e=>beginDrag(e.clientX,e.clientY,'mouse'));
+window.addEventListener('mousemove',e=>{if(activePointer==='mouse')moveDrag(e.clientX,e.clientY)});
+window.addEventListener('mouseup',()=>{if(activePointer==='mouse')endDrag()});
+canvas.addEventListener('wheel',e=>{e.preventDefault();orbit.radius*=e.deltaY>0?1.08:.92;applyCamera()},{passive:false});
+$('zoomIn').onclick=()=>{orbit.radius-=1.8;applyCamera()};$('zoomOut').onclick=()=>{orbit.radius+=1.8;applyCamera()};
+$('home').onclick=()=>{orbit.theta=.55;orbit.phi=1.08;orbit.radius=homeRadius();applyCamera()};
+// auto-rotate: a slow sweep that pauses while you drag
+$('autoRot').onclick=()=>{orbit.auto=!orbit.auto;$('autoRot').style.background=orbit.auto?'#2b8cff':'';addLog(orbit.auto?'Auto-rotate on · drag to take over.':'Auto-rotate off.','info')};
+function autoStep(dt){if(orbit.auto&&!orbit.down){orbit.theta+=dt*.12;applyCamera()}}
+// full screen, landscape when the device allows it
+const fsEl=document.documentElement;
+const inFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+async function toggleFs(){
+ try{
+  if(inFs()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(_){}return}
+  const req=fsEl.requestFullscreen||fsEl.webkitRequestFullscreen;
+  if(!req){addLog('Full screen is not supported here. On iPhone use Share → Add to Home Screen to run full screen.','info');return}
+  await req.call(fsEl);
+  try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(_){}
+ }catch(e){addLog('Full screen was blocked here ('+((e&&e.message)||'not allowed')+'). It works on the hosted page.','info')}
+}
+$('fsBtn').onclick=toggleFs;
+function onFs(){$('fsBtn').textContent=inFs()?'🗗':'⛶';$('fsBtn').style.background=inFs()?'#2b8cff':'';setTimeout(onResize,150)}
+document.addEventListener('fullscreenchange',onFs);document.addEventListener('webkitfullscreenchange',onFs);
+function onResize(){renderer.setSize(innerWidth,innerHeight);if(!orbit.touched)orbit.radius=homeRadius();applyCamera();sizeChart();drawHud();fitView();dirty=true}
+window.addEventListener('resize',onResize);window.addEventListener('orientationchange',()=>setTimeout(onResize,250));
+try{screen.orientation&&screen.orientation.addEventListener('change',()=>setTimeout(onResize,250))}catch(_){}
+canvas.addEventListener('pointerdown',()=>{orbit.touched=true});
+
+// ---------- Main loop ----------
+const clock=new THREE.Clock();let acc=0,uiTick=0,tAnim=0;const MIN_SEC=.4;
+function drain(m){m.events.splice(0).forEach(e=>{addLog(e.text,e.kind);if(e.kind==='open')reportOpen(m)})}
+function drawDesks(){stations.forEach((s,i)=>{const m=eng[i];if(!m)return;const sc=s.desk.userData.screen,tf=s.tf||5;drawChart(sc.g,sc.cw,sc.ch,m,tf,{fs:14,top:46,right:78,noTitle:true});deskHeader(sc.g,sc.cw,m,tf,s.color);sc.tex.needsUpdate=true})}
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.1),now=performance.now();tAnim+=dt;
+ if(!paused){
+  if(sessionKind==='sim'){
+   acc+=dt*speed;let n=0;
+   while(acc>=MIN_SEC&&n<12){acc-=MIN_SEC;n++;eng.forEach(m=>{m.step();drain(m)});dirty=true}
+   if(acc>MIN_SEC*12)acc=0;
+  }else{eng.forEach(drain)}
+  stations.forEach(s=>updateBot(s,dt));breakTick(now);
+ }
+ autoStep(dt);
+ animTex.forEach(a=>{a.tex.offset.x=(a.tex.offset.x+a.sx*dt)%1;a.tex.offset.y=(a.tex.offset.y+a.sy*dt)%1});
+ fxMats.forEach(m=>{m.uniforms.t.value=tAnim});
+ ledSegs.forEach(l=>{l.m.emissiveIntensity=.6+.4*Math.sin(tAnim*2-l.i*.5)});
+ pads.forEach((p,i)=>{p.material.opacity=.35+.2*Math.sin(tAnim*2.2+i)});
+ airMat.emissiveIntensity=nOpen()?.6+.4*Math.sin(tAnim*5):0;
+ uiTick+=dt;
+ if(uiTick>1){uiTick=0;monitorTick(now);updateMode();dirty=true;boardsDirty=true}
+ if(dirty){dirty=false;drawHud();drawDesks();stations.forEach(updateInfo);updateStats()}
+ drawBoards();drawTech();updateOverlays(now);pumpChat(now);
+ renderer.render(scene,camera);
+}
+loadAcct();useSim();buildTabs();$('foldChart').click();$('foldCtl').click();
+sizeChart();fitView();fillForm();updateMode();drawHud();drawDesks();stations.forEach(updateInfo);updateStats();drawBoards();drawTech(true);animate();
+addLog('Room started on a simulated feed. Open Setup (⚙) to connect Deriv for live prices, demo or live trades.','info');
+window.__fvg={amb:Amb,cam:{target,orbit,applyCamera},eng,stations,mon,reports,report,reportOpen,summaryText,acct:()=>acct,cfg,startSession,sizer,onClosed,ask,startChat,snap,allSnaps,Deriv,setToken:t=>{token=t},toggleFs,say,chatQ,openSheet,getKind:()=>sessionKind,getDeriv:()=>deriv};
+})();
+
+</script>
+</body>
+</html>
